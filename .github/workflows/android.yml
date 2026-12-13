@@ -60,6 +60,10 @@ jobs:
             cp ~/orbit-test.keystore "$OUT"
             echo "SIGNING=test" >> "$GITHUB_ENV"
           fi
+          # Fail here, not after the whole build, when the key or a password is wrong
+          [ "$STORE_PASSWORD" = "$KEY_PASSWORD" ] || { echo "::error::The store and key passwords differ"; exit 1; }
+          keytool -certreq -keystore "$OUT" -alias "$KEY_ALIAS" -storepass:env STORE_PASSWORD > /dev/null
+          keytool -list -v -keystore "$OUT" -alias "$KEY_ALIAS" -storepass:env STORE_PASSWORD | grep -E "Owner|SHA256:|Valid"
           {
             echo "ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD=$STORE_PASSWORD"
             echo "ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD=$KEY_PASSWORD"
