@@ -185,6 +185,10 @@ public class PhoneFormat {
 
     @NonNull
     public String format(String orig) {
+        final String orbitNumber = org.telegram.owpengram.OrbitCountry.format(orig);
+        if (orbitNumber != null) {
+            return orbitNumber;
+        }
         if (!initialzed) {
             return orig;
         }
@@ -237,6 +241,9 @@ public class PhoneFormat {
         }
         String str = strip(phoneNumber);
 
+        if (str.startsWith("+" + org.telegram.owpengram.OrbitCountry.CODE)) {
+            return str.length() == 13;
+        }
         if (str.startsWith("+")) {
             String rest = str.substring(1);
             CallingCodeInfo info = findCallingCodeInfo(rest);

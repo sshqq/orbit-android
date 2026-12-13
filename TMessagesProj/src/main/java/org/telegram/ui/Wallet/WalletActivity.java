@@ -1534,7 +1534,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
     }
 
     private static boolean isTelegramHost(@Nullable String host) {
-        return host != null && ("t.me".equalsIgnoreCase(host) || "telegram.me".equalsIgnoreCase(host) || "telegram.dog".equalsIgnoreCase(host));
+        return host != null && ("getorbit.click".equalsIgnoreCase(host) || "telegram.me".equalsIgnoreCase(host) || "telegram.dog".equalsIgnoreCase(host));
     }
 
     /** A scanned text as a link; a t.me link without a scheme gets https. */

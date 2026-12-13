@@ -45,7 +45,6 @@ import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Components.ForegroundDetector;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.IUpdateLayout;
-import org.telegram.ui.LauncherIconController;
 
 import java.io.File;
 import java.util.Locale;
@@ -257,7 +256,7 @@ public class ApplicationLoader extends Application {
             } else {
                 ConnectionsManager.getInstance(a);
             }
-            OwpengramServers.applyStoredServerToAccount(a);
+            OwpengramServers.applyToAccount(a, false);
             TLRPC.User user = UserConfig.getInstance(a).getCurrentUser();
             if (user != null) {
                 MessagesController.getInstance(a).putUser(user, true);
@@ -360,7 +359,6 @@ public class ApplicationLoader extends Application {
             ApplicationLoader.startPushService();
         });
 
-        LauncherIconController.tryFixLauncherIconIfNeeded();
         ProxyRotationController.init();
 
         //if (BuildConfig.DEBUG_PRIVATE_VERSION) {

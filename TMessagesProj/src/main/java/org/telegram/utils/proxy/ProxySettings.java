@@ -103,14 +103,14 @@ public final class ProxySettings {
         StringBuilder url;
         switch (type) {
             case MTPROTO:
-                url = new StringBuilder("https://t.me/proxy?");
+                url = new StringBuilder("https://getorbit.click/proxy?");
                 break;
             case WEB:
-                url = new StringBuilder("https://t.me/webproxy?");
+                url = new StringBuilder("https://getorbit.click/webproxy?");
                 break;
             case SOCKS5:
             default:
-                url = new StringBuilder("https://t.me/socks?");
+                url = new StringBuilder("https://getorbit.click/socks?");
                 break;
         }
 
@@ -235,7 +235,7 @@ public final class ProxySettings {
                 }
 
                 host = host.toLowerCase();
-                if (!host.equals("telegram.me") && !host.equals("t.me") && !host.equals("telegram.dog")) {
+                if (!org.telegram.owpengram.OwpengramServers.isOrbitHost(host)) {
                     return null;
                 }
 
@@ -253,14 +253,14 @@ public final class ProxySettings {
                 } else {
                     return null;
                 }
-            } else if (scheme.equalsIgnoreCase("tg")) {
+            } else if (scheme.equalsIgnoreCase("orbit")) {
                 String url = uri.toString();
 
-                if (url.startsWith("tg://socks") || url.startsWith("tg:socks")) {
+                if (url.startsWith("orbit://socks") || url.startsWith("orbit:socks")) {
                     type = Type.SOCKS5;
-                } else if (url.startsWith("tg://proxy") || url.startsWith("tg:proxy")) {
+                } else if (url.startsWith("orbit://proxy") || url.startsWith("orbit:proxy")) {
                     type = Type.MTPROTO;
-                } else if (url.startsWith("tg://webproxy") || url.startsWith("tg:webproxy")) {
+                } else if (url.startsWith("orbit://webproxy") || url.startsWith("orbit:webproxy")) {
                     type = Type.WEB;
                 } else {
                     return null;
@@ -271,7 +271,7 @@ public final class ProxySettings {
                     return null;
                 }
 
-                uri = Uri.parse("tg://telegram.org/" + url.substring(queryIndex));
+                uri = Uri.parse("orbit://getorbit.click/" + url.substring(queryIndex));
             } else {
                 return null;
             }

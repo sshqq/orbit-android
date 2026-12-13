@@ -786,7 +786,9 @@ public class LocaleController {
     public static String getLanguageFlag(String countryCode) {
         if (countryCode.length() != 2 || countryCode.equals("YL")) return null;
 
-        if (countryCode.equals("FT")) {
+        if (countryCode.equals(org.telegram.owpengram.OrbitCountry.ISO2)) {
+            return org.telegram.owpengram.OrbitCountry.EMOJI;
+        } else if (countryCode.equals("FT")) {
             return "\uD83D\uDC8E";
         } else if (countryCode.equals("XG")) {
             return "\uD83D\uDEF0";
@@ -1230,6 +1232,14 @@ public class LocaleController {
         }
     }
 
+    /** Cloud and custom language packs still name other apps in their texts. */
+    private static String withOrbitName(String value) {
+        if (value == null || !value.contains("elegram") && !value.contains("OwpenGram")) {
+            return value;
+        }
+        return value.replace("OwpenGram", "Orbit").replace("Telegram", "Orbit");
+    }
+
     private HashMap<String, String> getLocaleFileStrings(File file) {
         return getLocaleFileStrings(file, false, false, true);
     }
@@ -1284,7 +1294,7 @@ public class LocaleController {
                     name = null;
                 }
                 if (name != null && name.equals("string") && value != null && attrName != null && value.length() != 0 && attrName.length() != 0) {
-                    stringMap.put(attrName, value);
+                    stringMap.put(attrName, withOrbitName(value));
                     name = null;
                     value = null;
                     attrName = null;

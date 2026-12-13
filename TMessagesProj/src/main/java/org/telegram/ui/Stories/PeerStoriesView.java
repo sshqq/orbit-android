@@ -5795,7 +5795,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                                 "&name=" + URLEncoder.encode(FileLoader.getDocumentFileName(document), "UTF-8") +
                                 "&reference=" + Utilities.bytesToHex(document.file_reference != null ? document.file_reference : new byte[0]) +
                                 "&sid=" + storyItem.id + "&did=" + storyItem.dialogId;
-                        uriesToPrepare.add(Uri.parse("tg://" + FileLoader.getAttachFileName(document) + params));
+                        uriesToPrepare.add(Uri.parse("orbit://" + FileLoader.getAttachFileName(document) + params));
                         documentsToPrepare.add(document);
                         if (i == 1 && DownloadSpeedEstimator.isFast()) {
                             // Without a prepared player (low-end devices), still load the start of the next video.
@@ -6033,7 +6033,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                                 "&name=" + URLEncoder.encode(FileLoader.getDocumentFileName(document), "UTF-8") +
                                 "&reference=" + Utilities.bytesToHex(document.file_reference != null ? document.file_reference : new byte[0]) +
                                 "&sid=" + currentStory.storyItem.id + "&did=" + currentStory.storyItem.dialogId;
-                        uri = Uri.parse("tg://" + FileLoader.getAttachFileName(document) + params);
+                        uri = Uri.parse("orbit://" + FileLoader.getAttachFileName(document) + params);
                         FileLog.d("StoryViewer requestVideoPlayer(" + t + "): playing from " + uri);
                         videoDuration = (long) (MessageObject.getDocumentDuration(document) * 1000);
                     } catch (Exception exception) {

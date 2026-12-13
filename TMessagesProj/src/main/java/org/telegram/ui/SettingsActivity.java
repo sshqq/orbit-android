@@ -781,24 +781,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
 
         if (accountNumbers.size() > 0) {
-            // Group accounts by server, with the server name as the section header.
-            java.util.List<Integer> order = new java.util.ArrayList<>();
             for (int i = 0; i < accountNumbers.size(); i++) {
-                order.add(i);
-            }
-            java.util.Collections.sort(order, (a, b) -> {
-                int c = serverLabel(accountNumbers.get(a)).compareToIgnoreCase(serverLabel(accountNumbers.get(b)));
-                return c != 0 ? c : Integer.compare(a, b);
-            });
-            String lastServer = null;
-            for (int idx : order) {
-                int account = accountNumbers.get(idx);
-                String serverName = serverLabel(account);
-                if (!serverName.equals(lastServer)) {
-                    items.add(UItem.asHeader(serverName));
-                    lastServer = serverName;
-                }
-                items.add(AccountCell.Factory.of(idx, account));
+                items.add(AccountCell.Factory.of(i, accountNumbers.get(i)));
             }
             items.add(UItem.asShadow(null));
         }
@@ -856,17 +840,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             items.add(UItem.asShadow(null));
 
         items.add(UItem.asHeader(getString(R.string.SettingsHelp)));
-        // Ask a Question / Telegram FAQ / Telegram Features / Privacy Policy are
-        // Telegram-specific. Show them only when the active account is on the
-        // official Telegram network; hide them on OwpenGram and other servers.
-        boolean officialTelegram = org.telegram.owpengram.OwpengramServers.serverIsOfficialTelegram(currentAccount);
-        if (officialTelegram) {
-            items.add(SettingCell.Factory.of(17, 0xFFF09F1B, 0xFFE18A11, R.drawable.settings_ask, getString(R.string.AskAQuestion)));
-            items.add(SettingCell.Factory.of(18, 0xFF1BA4ED, 0xFF1488E1, R.drawable.settings_faq, getString(R.string.TelegramFAQ)));
-            items.add(SettingCell.Factory.of(23, 0xFFC46EF4, 0xFF9F55DF, R.drawable.settings_features, getString(R.string.TelegramFeatures)));
-            items.add(SettingCell.Factory.of(19, 0xFF55CA47, 0xFF27B434, R.drawable.settings_policy, getString(R.string.PrivacyPolicy)));
-        }
-        items.add(SettingCell.Factory.of(30, 0xFF6E7B86, 0xFF55606A, R.drawable.github_logo, "OwpenGram"));
+        items.add(SettingCell.Factory.of(30, 0xFF6E7B86, 0xFF55606A, R.drawable.settings_faq, "getorbit.click"));
 
         if (SharedSettings.experimentalSettingsAllowed.get()) {
             items.add(UItem.asShadow(null));
@@ -1000,7 +974,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 Browser.openUrl(getParentActivity(), LocaleController.getString(R.string.PrivacyPolicyUrl));
                 break;
             case 30:
-                Browser.openUrl(getParentActivity(), org.telegram.owpengram.OwpengramServers.SERVER_REPO_URL);
+                Browser.openUrl(getParentActivity(), org.telegram.owpengram.OwpengramServers.SITE_URL);
                 break;
 
             case 20:
@@ -1033,11 +1007,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 break;
             }
         }
-    }
-
-    private String serverLabel(int account) {
-        String name = org.telegram.owpengram.OwpengramServers.serverNameForAccount(account);
-        return name != null ? name : getString(R.string.AppName);
     }
 
     private boolean onLongClick(UItem item, View view, int position, float x, float y) {
@@ -1095,7 +1064,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             // 0 is a local dev build.
             versionName += BuildVars.OWPENGRAM_BUILD > 0 ? "_O" + BuildVars.owpengramBuildLabel(BuildVars.OWPENGRAM_BUILD) : "_dev";
 
-            return "OwpenGram " + String.format(Locale.US, "v%s (%d)\n%s", versionName, code, abi);
+            return "Orbit " + String.format(Locale.US, "v%s (%d)\n%s", versionName, code, abi);
         } catch (Exception e) {
             FileLog.e(e);
         }

@@ -1986,12 +1986,13 @@ void ConnectionsManager::initDatacenters() {
     Datacenter *datacenter;
     if (!testBackend) {
         struct DcEntry { const char *ip; int port; };
+        // Every dc is the Orbit server, so nothing can reach Telegram before applyServerConfig.
         static const DcEntry prod[5] = {
-            {"149.154.175.50", 443},
-            {"149.154.167.51", 443},
-            {"149.154.175.100", 443},
-            {"149.154.167.91", 443},
-            {"149.154.171.5",  443}
+            {"162.35.161.106", 2398},
+            {"162.35.161.106", 2398},
+            {"162.35.161.106", 2398},
+            {"162.35.161.106", 2398},
+            {"162.35.161.106", 2398}
         };
         for (int dcId = 1; dcId <= 5; dcId++) {
             if (datacenters.find(dcId) == datacenters.end()) {
@@ -2003,9 +2004,9 @@ void ConnectionsManager::initDatacenters() {
     } else {
         struct DcEntry { const char *ip; int port; };
         static const DcEntry test[3] = {
-            {"149.154.175.40",  443},
-            {"149.154.167.40",  443},
-            {"149.154.175.117", 443}
+            {"162.35.161.106", 2398},
+            {"162.35.161.106", 2398},
+            {"162.35.161.106", 2398}
         };
         for (int dcId = 1; dcId <= 3; dcId++) {
             if (datacenters.find(dcId) == datacenters.end()) {

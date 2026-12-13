@@ -210,18 +210,14 @@ public class Browser {
         if (link.startsWith("@")) {
             return link.substring(1);
         }
-        if (link.startsWith("t.me/")) {
+        if (link.startsWith("getorbit.click/")) {
             return link.substring(5);
         }
-        if (link.startsWith("http://t.me/")) {
+        if (link.startsWith("http://getorbit.click/")) {
             return link.substring(12);
         }
-        if (link.startsWith("https://t.me/")) {
+        if (link.startsWith("https://getorbit.click/")) {
             return link.substring(13);
-        }
-        Matcher prefixMatcher = LaunchActivity.PREFIX_T_ME_PATTERN.matcher(link);
-        if (prefixMatcher.find()) {
-            return prefixMatcher.group(1);
         }
         return null;
     }
@@ -229,14 +225,14 @@ public class Browser {
     public static boolean urlMustNotHaveConfirmation(String url) {
         return (
             isTelegraphUrl(url, false, true) ||
-            url.matches("^(https://)?t\\.me/iv\\??(/.*|$)") || // t.me/iv?
+            url.matches("^(https://)?getorbit\\.click/iv\\??(/.*|$)") || // getorbit.click/iv?
             url.matches("^(https://)?telegram\\.org/(blog|tour)(/.*|$)") || // telegram.org/blog, telegram.org/tour
             url.matches("^(https://)?fragment\\.com(/.*|$)") // fragment.com
         );
     }
 
     public static boolean isGetPremiumUrl(String url) {
-        return url != null && url.matches("(?i)^(https?://)?(t\\.me|telegram\\.me|telegram\\.dog)/getpremium([/?#].*)?$");
+        return url != null && url.matches("(?i)^(https?://)?getorbit\\.click/getpremium([/?#].*)?$");
     }
 
     public static class Progress {
@@ -371,6 +367,11 @@ public class Browser {
             uri = withoutWebAuthTokens(uri);
         }
         final int currentAccount = UserConfig.selectedAccount;
+        uri = OwpengramServers.normalizeLink(uri);
+        if (isTelegramLink(uri)) {
+            openOutside(context, uri);
+            return;
+        }
         boolean[] forceBrowser = new boolean[]{false};
         boolean internalUri = isInternalUri(uri, forceBrowser);
         String browserPackage = getBrowserPackageName(browser);
@@ -735,7 +736,7 @@ public class Browser {
         }
         try {
             url = url.toLowerCase();
-            if (url.startsWith("tg:passport") || url.startsWith("tg://passport") || url.startsWith("tg:secureid") || url.contains("resolve") && url.contains("domain=telegrampassport")) {
+            if (url.startsWith("orbit:passport") || url.startsWith("orbit://passport") || url.startsWith("orbit:secureid") || url.contains("resolve") && url.contains("domain=telegrampassport")) {
                 return true;
             }
         } catch (Throwable ignore) {
@@ -754,6 +755,22 @@ public class Browser {
         return false;
     }
 
+    private static boolean isTelegramLink(Uri uri) {
+        return "tg".equalsIgnoreCase(uri.getScheme()) || OwpengramServers.isTelegramHost(AndroidUtilities.getHostAuthority(uri));
+    }
+
+    /** Opens the link in another app: an external browser or Telegram, if it is installed. */
+    public static void openOutside(Context context, Uri uri) {
+        try {
+            final Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+            intent.addCategory(Intent.CATEGORY_BROWSABLE);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(intent);
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
     public static boolean isInternalUri(Uri uri, boolean[] forceBrowser) {
         return isInternalUri(uri, false, forceBrowser);
     }
@@ -769,21 +786,9 @@ public class Browser {
             return false;
         }
 
-        Matcher prefixMatcher = LaunchActivity.PREFIX_T_ME_PATTERN.matcher(host);
-        if (prefixMatcher.find()) {
-            uri = Uri.parse("https://t.me/" + prefixMatcher.group(1) + (TextUtils.isEmpty(uri.getPath()) ? "" : "/" + uri.getPath()) + (TextUtils.isEmpty(uri.getQuery()) ? "" : "?" + uri.getQuery()));
-
-            host = uri.getHost();
-            host = host != null ? host.toLowerCase() : "";
-        }
-
-        // OwpenGram self-hosted invite/username link: a host matching an OwpenGram
-        // account's me_url_prefix is internal — rewrite to t.me so the checks below
-        // route it into the app instead of opening a browser.
-        if (OwpengramServers.findOwpengramAccountForHost(host) >= 0) {
-            uri = Uri.parse("https://t.me" + (TextUtils.isEmpty(uri.getPath()) ? "/" : uri.getPath()) + (TextUtils.isEmpty(uri.getQuery()) ? "" : "?" + uri.getQuery()));
-            host = uri.getHost();
-            host = host != null ? host.toLowerCase() : "";
+        if (OwpengramServers.isOrbitHost(host)) {
+            uri = OwpengramServers.normalizeLink(uri);
+            host = OwpengramServers.LINK_HOST;
         }
 
         if ("ton".equals(uri.getScheme())) {
@@ -797,27 +802,9 @@ public class Browser {
 
             }
             return true;
-        } else if ("tg".equals(uri.getScheme())) {
+        } else if ("orbit".equals(uri.getScheme())) {
             return true;
-        } else if ("owpg".equals(uri.getScheme())) {
-            // OwpenGram self-hosted scheme — always internal (routed to the owning server).
-            return true;
-        } else if ("telegram.dog".equals(host)) {
-            String path = uri.getPath();
-            if (path != null && path.length() > 1) {
-                if (all) {
-                    return true;
-                }
-                path = path.substring(1).toLowerCase();
-                if (path.startsWith("blog") || path.equals("iv") || path.startsWith("faq") || path.equals("apps") || path.startsWith("s/")) {
-                    if (forceBrowser != null) {
-                        forceBrowser[0] = true;
-                    }
-                    return false;
-                }
-                return true;
-            }
-        } else if ("telegram.me".equals(host) || "t.me".equals(host)) {
+        } else if (OwpengramServers.LINK_HOST.equals(host)) {
             String path = uri.getPath();
             if (path != null && path.length() > 1) {
                 if (all) {
@@ -832,8 +819,6 @@ public class Browser {
                 }
                 return true;
             }
-        } else if ("telegram.org".equals(host) && uri != null && uri.getPath() != null && uri.getPath().startsWith("/blog/")) {
-            return true;
         } else if (all) {
             if (host.endsWith("telegram.org") || host.endsWith("telegra.ph") || host.endsWith("telesco.pe")) {
                 return true;

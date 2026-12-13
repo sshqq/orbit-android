@@ -130,7 +130,6 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
-import org.telegram.owpengram.OwpengramServer;
 import org.telegram.owpengram.OwpengramServers;
 import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.OpenAttachedMenuBotReceiver;
@@ -181,7 +180,6 @@ import org.telegram.utils.twidget.WidgetMedia;
 import org.telegram.ui.Components.ActivityWindowEmptyBackgroundDrawable;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
-import org.telegram.ui.Components.AppIconBulletinLayout;
 import org.telegram.ui.Components.AttachBotIntroTopView;
 import org.telegram.ui.Components.AudioPlayerAlert;
 import org.telegram.ui.Components.BatteryDrawable;
@@ -275,7 +273,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     // only our own call notifications know it, so other apps can't answer calls via the exported activity
     public final static String VOIP_ANSWER_TOKEN = UUID.randomUUID().toString();
     public final static String EXTRA_FORCE_REQUEST = "force_request";
-    public final static Pattern PREFIX_T_ME_PATTERN = Pattern.compile("^(?:http(?:s|)://|)([A-z0-9-]+?)\\.t\\.me");
 
     public static boolean isActive;
     private static int activeInstanceCount;
@@ -438,9 +435,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     Uri uri = intent.getData();
                     if (uri != null) {
                         String url = uri.toString().toLowerCase();
-                        isProxy = url.startsWith("tg:proxy") || url.startsWith("tg://proxy")
-                                || url.startsWith("tg:webproxy") || url.startsWith("tg://webproxy")
-                                || url.startsWith("tg:socks") || url.startsWith("tg://socks");
+                        isProxy = url.startsWith("orbit:proxy") || url.startsWith("orbit://proxy")
+                                || url.startsWith("orbit:webproxy") || url.startsWith("orbit://webproxy")
+                                || url.startsWith("orbit:socks") || url.startsWith("orbit://socks");
                     }
                 }
             }
@@ -1110,17 +1107,16 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     private BaseFragment getClientNotActivatedFragment() {
-        // Resuming a mid-login flow - server already chosen, continue where we left off
+        // Resuming a mid-login flow
         if (LoginActivity.loadCurrentState(false, currentAccount).getInt("currentViewNum", 0) != 0) {
             return new LoginActivity();
         }
-        // Adding a second account - skip intro, show server picker directly
+        // Adding a second account - skip intro
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (a != currentAccount && UserConfig.getInstance(a).isClientActivated()) {
-                return new ServerSelectFragment();
+                return new LoginActivity();
             }
         }
-        // Fresh install - show intro; server picker is triggered from "Start Messaging"
         return new IntroActivity();
     }
 
@@ -1267,151 +1263,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         updateCurrentConnectionState(currentAccount);
 
         switchingAccount = false;
-    }
-
-    /**
-     * Telegram links (t.me / tg://) only work on a Telegram-official account. When
-     * the active account is on a custom/self-hosted server, this switches straight
-     * to the logged-in Telegram account and re-opens the link there (same as the
-     * desktop client), or, if there is no Telegram account, explains that one is
-     * required.
-     *
-     * Returns true when the link may be processed right now (already on Telegram);
-     * false when handling was deferred (account switch or dialog).
-     */
-    private boolean routeTelegramLinkToTelegramAccount(Intent intent, int[] intentAccount, Browser.Progress progress) {
-        OwpengramServer server = OwpengramServers.getServerForAccount(intentAccount[0]);
-        if (server == null || server.isTelegram) {
-            return true; // already on a Telegram account (or legacy/unknown — allow)
-        }
-        if (progress != null) {
-            progress.end();
-        }
-        final int tgAccount = OwpengramServers.firstTelegramAccount();
-        if (tgAccount < 0) {
-            showNeedTelegramAccountDialog();
-            return false;
-        }
-        switchAndReopen(intent, tgAccount);
-        return false;
-    }
-
-    /**
-     * Switches to {@code account} and re-handles {@code intent} on it. The re-open
-     * is posted a moment later so the account switch settles first.
-     */
-    private void switchAndReopen(Intent intent, int account) {
-        final Intent reintent = new Intent(intent);
-        reintent.putExtra("currentAccount", account);
-        switchToAccount(account, true);
-        AndroidUtilities.runOnUIThread(() -> handleIntent(reintent, false, false, false, null, true, true), 200);
-    }
-
-    /**
-     * Routes a self-hosted OwpenGram invite/username link to the account that owns its
-     * host. If that account is already active, proceed; otherwise switch to it and
-     * re-handle the link (same as the desktop client's owpg:// routing).
-     */
-    private boolean routeOwpengramLinkToOwpengramAccount(int owpengramAccount, Intent intent, int[] intentAccount, Browser.Progress progress) {
-        if (owpengramAccount < 0 || owpengramAccount == intentAccount[0]) {
-            return true; // already on the owning account
-        }
-        if (progress != null) {
-            progress.end();
-        }
-        switchAndReopen(intent, owpengramAccount);
-        return false;
-    }
-
-    /** Shown when an owpg:// link targets a server the user has no account on. */
-    private void showOwpengramOtherServerDialog(String host) {
-        try {
-            AlertDialog.Builder b = new AlertDialog.Builder(this);
-            b.setTitle(LocaleController.getString(R.string.AppName));
-            b.setMessage("This link belongs to a server you are not connected to" + (TextUtils.isEmpty(host) ? "." : (": " + host)));
-            b.setPositiveButton(LocaleController.getString(R.string.OK), null);
-            b.show();
-        } catch (Exception ignore) {
-        }
-    }
-
-    /**
-     * Handles an owpg://addserver?host=...&port=... link: an operator's
-     * "add my server" onboarding link, letting them hand out a single URL
-     * (website, message, QR code) that opens the add-server form pre-filled
-     * with just the address, so the user reviews and taps Save. Deliberately
-     * carries nothing else -- see this method's body comment for why a
-     * name/description/key/DC embedded in the link itself would be a MITM
-     * vector, not a convenience worth the risk.
-     */
-    private void handleOwpengramAddServerLink(Uri data) {
-        String host = data.getQueryParameter("host");
-        String portParam = data.getQueryParameter("port");
-
-        // Only host+port are ever read from this link -- deliberately never
-        // name/description/key/dc/multidc, even if a link happens to carry
-        // them. Whoever crafts a link (a forum post, a chat message, an
-        // intercepted share) fully controls its contents; if a forged key
-        // pointed at an attacker's own host were accepted from it, the app
-        // would trust that as "this server's identity" outright -- a real
-        // MITM vector, not a hypothetical one. host+port alone can't
-        // misrepresent anything: name/description/key/DC always come from
-        // whatever actually answers at that address (the same
-        // fetchPublicKeyForAddress() discovery a hand-typed address
-        // triggers, via the empty rsaPublicKey below), never from the link.
-        if (TextUtils.isEmpty(host) || TextUtils.isEmpty(portParam)) {
-            showOwpengramAddServerLinkErrorDialog();
-            return;
-        }
-        int port;
-        try {
-            port = Integer.parseInt(portParam.trim());
-            if (port < 1 || port > 65535) throw new NumberFormatException();
-        } catch (NumberFormatException e) {
-            showOwpengramAddServerLinkErrorDialog();
-            return;
-        }
-
-        // Prefill only -- id stays unset so AddServerFragment.save() treats
-        // this as a brand-new server (addCustomServer mints the id) rather
-        // than an edit of an existing one (updateCustomServer, keyed by id).
-        OwpengramServer server = new OwpengramServer();
-        // OwpengramServer.name has no field initializer (defaults to null in
-        // Java, unlike description/rsaPublicKey which do) -- set it
-        // explicitly so AddServerFragment's nameField.setText(editingServer.name)
-        // gets an empty string, not null.
-        server.name = "";
-        server.host = host.trim();
-        server.port = port;
-
-        // fetchPublicKeyForAddress() inside AddServerFragment's own prefill
-        // handles the "key missing, ask the server" case; nothing extra to
-        // trigger from here.
-        presentFragment(new AddServerFragment(server, saved ->
-                Toast.makeText(LaunchActivity.this, "Server \"" + saved.name + "\" added", Toast.LENGTH_SHORT).show()));
-    }
-
-    /** Shown when an owpg://addserver link is missing required fields or has an invalid port/key. */
-    private void showOwpengramAddServerLinkErrorDialog() {
-        try {
-            AlertDialog.Builder b = new AlertDialog.Builder(this);
-            b.setTitle(LocaleController.getString(R.string.AppName));
-            b.setMessage("This add-server link is missing required information and could not be opened.");
-            b.setPositiveButton(LocaleController.getString(R.string.OK), null);
-            b.show();
-        } catch (Exception ignore) {
-        }
-    }
-
-    private void showNeedTelegramAccountDialog() {
-        try {
-            AlertDialog.Builder b = new AlertDialog.Builder(this);
-            b.setTitle(LocaleController.getString(R.string.AppName));
-            b.setMessage("This link can only be opened with an official Telegram account. Add or switch to a Telegram account first.");
-            b.setPositiveButton(LocaleController.getString(R.string.OK), null);
-            b.show();
-        } catch (Exception ignore) {
-        }
     }
 
     private void switchToAvailableAccountOrLogout() {
@@ -2154,67 +2005,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                         progress.end();
                                     }
                                     return false;
-                                case "owpg": {
-                                    // owpg://addserver?host=...&port=...
-                                    // An operator's "add my server" onboarding link -- host+port
-                                    // only, see handleOwpengramAddServerLink's doc comment for why.
-                                    // Uri.getHost() separates the authority from the path/query regardless of
-                                    // whether a browser normalized the path-less URL by inserting a
-                                    // "/" before the "?" (owpg://addserver/?... vs owpg://addserver?...),
-                                    // so this check is already robust to both forms.
-                                    if ("addserver".equalsIgnoreCase(data.getHost())) {
-                                        if (progress != null) {
-                                            progress.end();
-                                        }
-                                        handleOwpengramAddServerLink(data);
-                                        intent.setAction(null);
-                                        return false;
-                                    }
-                                    // OwpenGram self-hosted scheme: owpg://<host>/<rest>. The host
-                                    // identifies which server (me_url_prefix) the link belongs to.
-                                    // Reinterpret as https://<host>/<rest> and fall through to the
-                                    // http/https handler, which routes it to the owning account.
-                                    String owpgHost = data.getHost() != null ? data.getHost().toLowerCase() : "";
-                                    if (OwpengramServers.findOwpengramAccountForHost(owpgHost) < 0) {
-                                        // Not logged in to any account on this server.
-                                        if (progress != null) {
-                                            progress.end();
-                                        }
-                                        showOwpengramOtherServerDialog(owpgHost);
-                                        intent.setAction(null);
-                                        return false;
-                                    }
-                                    data = Uri.parse("https://" + owpgHost
-                                            + (TextUtils.isEmpty(data.getPath()) ? "/" : data.getPath())
-                                            + (TextUtils.isEmpty(data.getQuery()) ? "" : "?" + data.getQuery()));
-                                    // fall through to case "http"/"https"
-                                }
                                 case "http":
                                 case "https": {
                                     String host = data.getHost().toLowerCase();
-                                    Matcher prefixMatcher = PREFIX_T_ME_PATTERN.matcher(host);
-                                    boolean isPrefix = prefixMatcher.find();
-                                    // OwpenGram self-hosted invite/username link: the host matches an
-                                    // account's me_url_prefix and that server advertises owpengram=true.
-                                    int owpengramAccount = OwpengramServers.findOwpengramAccountForHost(host);
-                                    boolean isOwpengram = owpengramAccount >= 0;
-                                    if (host.equals("telegram.me") || host.equals("t.me") || host.equals("telegram.dog") || isPrefix || isOwpengram) {
-                                        if (isOwpengram) {
-                                            // Route on the OwpenGram account that owns this host (switch if needed).
-                                            if (!routeOwpengramLinkToOwpengramAccount(owpengramAccount, intent, intentAccount, progress)) {
-                                                return false;
-                                            }
-                                            // Rewrite host -> t.me so the shared t.me path parser handles /+hash, /username, etc.
-                                            data = Uri.parse("https://t.me" + (TextUtils.isEmpty(data.getPath()) ? "/" : data.getPath()) + (TextUtils.isEmpty(data.getQuery()) ? "" : "?" + data.getQuery()));
-                                        } else {
-                                            // t.me links require a Telegram-official account.
-                                            if (!routeTelegramLinkToTelegramAccount(intent, intentAccount, progress)) {
-                                                return false;
-                                            }
-                                            if (isPrefix) {
-                                                data = Uri.parse("https://t.me/" + prefixMatcher.group(1) + (TextUtils.isEmpty(data.getPath()) ? "" : data.getPath()) + (TextUtils.isEmpty(data.getQuery()) ? "" : "?" + data.getQuery()));
-                                            }
-                                        }
+                                    if (OwpengramServers.isOrbitHost(host)) {
+                                        data = OwpengramServers.normalizeLink(data);
                                         String path = data.getPath();
                                         if (path != null && path.length() > 1) {
                                             path = path.substring(1);
@@ -2520,22 +2315,18 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                     }
                                     break;
                                 }
-                                case "tg": {
-                                    // tg:// deep links are only valid on Telegram-official accounts.
-                                    if (!routeTelegramLinkToTelegramAccount(intent, intentAccount, progress)) {
-                                        return false;
-                                    }
+                                case "orbit": {
                                     String url = data.toString();
-                                    if (url.startsWith("tg:premium_offer") || url.startsWith("tg://premium_offer")) {
-                                        String finalUrl = url.replace("tg:premium_offer", "tg://premium_offer");
+                                    if (url.startsWith("orbit:premium_offer") || url.startsWith("orbit://premium_offer")) {
+                                        String finalUrl = url.replace("orbit:premium_offer", "orbit://premium_offer");
                                         AndroidUtilities.runOnUIThread(() -> {
                                         if (!actionBarLayout.getFragmentStack().isEmpty()) {
                                             BaseFragment fragment = actionBarLayout.getFragmentStack().get(0);
                                             Uri uri = Uri.parse(finalUrl);
                                             fragment.presentFragment(new PremiumPreviewFragment(uri.getQueryParameter("ref")));
                                         }});
-                                    } else if (url.startsWith("tg:resolve") || url.startsWith("tg://resolve")) {
-                                        url = url.replace("tg:resolve", "tg://telegram.org").replace("tg://resolve", "tg://telegram.org");
+                                    } else if (url.startsWith("orbit:resolve") || url.startsWith("orbit://resolve")) {
+                                        url = url.replace("orbit:resolve", "orbit://getorbit.click").replace("orbit://resolve", "orbit://getorbit.click");
                                         data = Uri.parse(url);
                                         username = data.getQueryParameter("domain");
                                         if (username == null) {
@@ -2624,25 +2415,25 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                                 }
                                             }
                                         }
-                                    } else if (url.startsWith("tg:invoice") || url.startsWith("tg://invoice")) {
-                                        url = url.replace("tg:invoice", "tg://invoice");
+                                    } else if (url.startsWith("orbit:invoice") || url.startsWith("orbit://invoice")) {
+                                        url = url.replace("orbit:invoice", "orbit://invoice");
                                         data = Uri.parse(url);
                                         inputInvoiceSlug = data.getQueryParameter("slug");
-                                    } else if (url.startsWith("tg:stargift_auction") || url.startsWith("tg://stargift_auction")) {
-                                        url = url.replace("tg:stargift_auction", "tg://stargift_auction");
+                                    } else if (url.startsWith("orbit:stargift_auction") || url.startsWith("orbit://stargift_auction")) {
+                                        url = url.replace("orbit:stargift_auction", "orbit://stargift_auction");
                                         data = Uri.parse(url);
                                         auctionSlug = data.getQueryParameter("slug");
-                                    } else if (url.startsWith("tg:nft") || url.startsWith("tg://nft")) {
-                                        url = url.replace("tg:nft", "tg://nft");
+                                    } else if (url.startsWith("orbit:nft") || url.startsWith("orbit://nft")) {
+                                        url = url.replace("orbit:nft", "orbit://nft");
                                         data = Uri.parse(url);
                                         uniqueGiftSlug = data.getQueryParameter("slug");
-                                    } else if (url.startsWith("tg:contact") || url.startsWith("tg://contact")) {
-                                        url = url.replace("tg:contact", "tg://contact");
+                                    } else if (url.startsWith("orbit:contact") || url.startsWith("orbit://contact")) {
+                                        url = url.replace("orbit:contact", "orbit://contact");
                                         data = Uri.parse(url);
                                         contactToken = data.getQueryParameter("token");
                                         noPaidMessagesToken = data.getQueryParameter("free");
-                                    } else if (url.startsWith("tg:privatepost") || url.startsWith("tg://privatepost")) {
-                                        url = url.replace("tg:privatepost", "tg://telegram.org").replace("tg://privatepost", "tg://telegram.org");
+                                    } else if (url.startsWith("orbit:privatepost") || url.startsWith("orbit://privatepost")) {
+                                        url = url.replace("orbit:privatepost", "orbit://getorbit.click").replace("orbit://privatepost", "orbit://getorbit.click");
                                         data = Uri.parse(url);
                                         messageId = Utilities.parseInt(data.getQueryParameter("post"));
                                         channelId = Utilities.parseLong(data.getQueryParameter("channel"));
@@ -2664,8 +2455,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                         if (commentId == 0) {
                                             commentId = null;
                                         }
-                                    } else if (url.startsWith("tg:bg") || url.startsWith("tg://bg")) {
-                                        url = url.replace("tg:bg", "tg://telegram.org").replace("tg://bg", "tg://telegram.org");
+                                    } else if (url.startsWith("orbit:bg") || url.startsWith("orbit://bg")) {
+                                        url = url.replace("orbit:bg", "orbit://getorbit.click").replace("orbit://bg", "orbit://getorbit.click");
                                         data = Uri.parse(url);
                                         wallPaper = new TLRPC.TL_wallPaper();
                                         wallPaper.settings = new TLRPC.TL_wallPaperSettings();
@@ -2748,20 +2539,20 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
                                             }
                                         }
-                                    } else if (url.startsWith("tg:join") || url.startsWith("tg://join")) {
-                                        url = url.replace("tg:join", "tg://telegram.org").replace("tg://join", "tg://telegram.org");
+                                    } else if (url.startsWith("orbit:join") || url.startsWith("orbit://join")) {
+                                        url = url.replace("orbit:join", "orbit://getorbit.click").replace("orbit://join", "orbit://getorbit.click");
                                         data = Uri.parse(url);
                                         group = data.getQueryParameter("invite");
-                                    } else if (url.startsWith("tg:addstickers") || url.startsWith("tg://addstickers")) {
-                                        url = url.replace("tg:addstickers", "tg://telegram.org").replace("tg://addstickers", "tg://telegram.org");
+                                    } else if (url.startsWith("orbit:addstickers") || url.startsWith("orbit://addstickers")) {
+                                        url = url.replace("orbit:addstickers", "orbit://getorbit.click").replace("orbit://addstickers", "orbit://getorbit.click");
                                         data = Uri.parse(url);
                                         sticker = data.getQueryParameter("set");
-                                    } else if (url.startsWith("tg:addemoji") || url.startsWith("tg://addemoji")) {
-                                        url = url.replace("tg:addemoji", "tg://telegram.org").replace("tg://addemoji", "tg://telegram.org");
+                                    } else if (url.startsWith("orbit:addemoji") || url.startsWith("orbit://addemoji")) {
+                                        url = url.replace("orbit:addemoji", "orbit://getorbit.click").replace("orbit://addemoji", "orbit://getorbit.click");
                                         data = Uri.parse(url);
                                         emoji = data.getQueryParameter("set");
-                                    } else if (url.startsWith("tg:msg") || url.startsWith("tg://msg") || url.startsWith("tg://share") || url.startsWith("tg:share")) {
-                                        url = url.replace("tg:msg", "tg://telegram.org").replace("tg://msg", "tg://telegram.org").replace("tg://share", "tg://telegram.org").replace("tg:share", "tg://telegram.org");
+                                    } else if (url.startsWith("orbit:msg") || url.startsWith("orbit://msg") || url.startsWith("orbit://share") || url.startsWith("orbit:share")) {
+                                        url = url.replace("orbit:msg", "orbit://getorbit.click").replace("orbit://msg", "orbit://getorbit.click").replace("orbit://share", "orbit://getorbit.click").replace("orbit:share", "orbit://getorbit.click");
                                         data = Uri.parse(url);
                                         message = data.getQueryParameter("url");
                                         if (message == null) {
@@ -2780,22 +2571,22 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                         while (message.endsWith("\n")) {
                                             message = message.substring(0, message.length() - 1);
                                         }
-                                    } else if (url.startsWith("tg:confirmphone") || url.startsWith("tg://confirmphone")) {
-                                        url = url.replace("tg:confirmphone", "tg://telegram.org").replace("tg://confirmphone", "tg://telegram.org");
+                                    } else if (url.startsWith("orbit:confirmphone") || url.startsWith("orbit://confirmphone")) {
+                                        url = url.replace("orbit:confirmphone", "orbit://getorbit.click").replace("orbit://confirmphone", "orbit://getorbit.click");
                                         data = Uri.parse(url);
 
                                         phone = data.getQueryParameter("phone");
                                         phoneHash = data.getQueryParameter("hash");
-                                    } else if (url.startsWith("tg:login") || url.startsWith("tg://login")) {
-                                        url = url.replace("tg:login", "tg://telegram.org").replace("tg://login", "tg://telegram.org");
+                                    } else if (url.startsWith("orbit:login") || url.startsWith("orbit://login")) {
+                                        url = url.replace("orbit:login", "orbit://getorbit.click").replace("orbit://login", "orbit://getorbit.click");
                                         data = Uri.parse(url);
                                         login = data.getQueryParameter("token");
                                         int intCode = Utilities.parseInt(data.getQueryParameter("code"));
                                         if (intCode != 0) {
                                             code = "" + intCode;
                                         }
-                                    } else if (url.startsWith("tg:openmessage") || url.startsWith("tg://openmessage")) {
-                                        url = url.replace("tg:openmessage", "tg://telegram.org").replace("tg://openmessage", "tg://telegram.org");
+                                    } else if (url.startsWith("orbit:openmessage") || url.startsWith("orbit://openmessage")) {
+                                        url = url.replace("orbit:openmessage", "orbit://getorbit.click").replace("orbit://openmessage", "orbit://getorbit.click");
                                         data = Uri.parse(url);
 
                                         String userID = data.getQueryParameter("user_id");
@@ -2829,8 +2620,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                                 }
                                             } catch (NumberFormatException ignore) {}
                                         }
-                                    } else if (url.startsWith("tg:passport") || url.startsWith("tg://passport") || url.startsWith("tg:secureid")) {
-                                        url = url.replace("tg:passport", "tg://telegram.org").replace("tg://passport", "tg://telegram.org").replace("tg:secureid", "tg://telegram.org");
+                                    } else if (url.startsWith("orbit:passport") || url.startsWith("orbit://passport") || url.startsWith("orbit:secureid")) {
+                                        url = url.replace("orbit:passport", "orbit://getorbit.click").replace("orbit://passport", "orbit://getorbit.click").replace("orbit:secureid", "orbit://getorbit.click");
                                         data = Uri.parse(url);
                                         auth = new HashMap<>();
                                         String scope = data.getQueryParameter("scope");
@@ -2843,15 +2634,15 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                         auth.put("scope", scope);
                                         auth.put("public_key", data.getQueryParameter("public_key"));
                                         auth.put("callback_url", data.getQueryParameter("callback_url"));
-                                    } else if (url.startsWith("tg:setlanguage") || url.startsWith("tg://setlanguage")) {
-                                        url = url.replace("tg:setlanguage", "tg://telegram.org").replace("tg://setlanguage", "tg://telegram.org");
+                                    } else if (url.startsWith("orbit:setlanguage") || url.startsWith("orbit://setlanguage")) {
+                                        url = url.replace("orbit:setlanguage", "orbit://getorbit.click").replace("orbit://setlanguage", "orbit://getorbit.click");
                                         data = Uri.parse(url);
                                         lang = data.getQueryParameter("lang");
-                                    } else if (url.startsWith("tg:addtheme") || url.startsWith("tg://addtheme")) {
-                                        url = url.replace("tg:addtheme", "tg://telegram.org").replace("tg://addtheme", "tg://telegram.org");
+                                    } else if (url.startsWith("orbit:addtheme") || url.startsWith("orbit://addtheme")) {
+                                        url = url.replace("orbit:addtheme", "orbit://getorbit.click").replace("orbit://addtheme", "orbit://getorbit.click");
                                         data = Uri.parse(url);
                                         theme = data.getQueryParameter("slug");
-                                    } else if (url.startsWith("tg:settings") || url.startsWith("tg://settings")) {
+                                    } else if (url.startsWith("orbit:settings") || url.startsWith("orbit://settings")) {
                                         if (url.contains("themes") || url.contains("theme")) {
                                             open_settings = 2;
                                         } else if (url.contains("devices")) {
@@ -2881,8 +2672,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                         } else {
                                             open_settings = 1;
                                         }
-                                    } else if ((url.startsWith("tg:search") || url.startsWith("tg://search"))) {
-                                        url = url.replace("tg:search", "tg://telegram.org").replace("tg://search", "tg://telegram.org");
+                                    } else if ((url.startsWith("orbit:search") || url.startsWith("orbit://search"))) {
+                                        url = url.replace("orbit:search", "orbit://getorbit.click").replace("orbit://search", "orbit://getorbit.click");
                                         data = Uri.parse(url);
                                         searchQuery = data.getQueryParameter("query");
                                         if (searchQuery != null) {
@@ -2890,9 +2681,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                         } else {
                                             searchQuery = "";
                                         }
-                                    } else if ((url.startsWith("tg:calllog") || url.startsWith("tg://calllog"))) {
+                                    } else if ((url.startsWith("orbit:calllog") || url.startsWith("orbit://calllog"))) {
                                         showCallLog = true;
-                                    } else if ((url.startsWith("tg:call") || url.startsWith("tg://call"))) {
+                                    } else if ((url.startsWith("orbit:call") || url.startsWith("orbit://call"))) {
                                         if (UserConfig.getInstance(currentAccount).isClientActivated()) {
                                             final String extraForceCall = "extra_force_call";
                                             final String slug = data.getQueryParameter("slug");
@@ -2932,10 +2723,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                                 ContactsLoadingObserver.observe((contactsLoaded) -> handleIntent(copyIntent, true, false, false), 1000);
                                             }
                                         }
-                                    } else if ((url.startsWith("tg:scanqr") || url.startsWith("tg://scanqr"))) {
+                                    } else if ((url.startsWith("orbit:scanqr") || url.startsWith("orbit://scanqr"))) {
                                         scanQr = true;
-                                    } else if ((url.startsWith("tg:addcontact") || url.startsWith("tg://addcontact"))) {
-                                        url = url.replace("tg:addcontact", "tg://telegram.org").replace("tg://addcontact", "tg://telegram.org");
+                                    } else if ((url.startsWith("orbit:addcontact") || url.startsWith("orbit://addcontact"))) {
+                                        url = url.replace("orbit:addcontact", "orbit://getorbit.click").replace("orbit://addcontact", "orbit://getorbit.click");
                                         data = Uri.parse(url);
                                         newContactName = data.getQueryParameter("name");
 
@@ -2945,16 +2736,16 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                             newContactPhone = phoneParams.get(0);
                                         }
                                         newContact = true;
-                                    } else if (url.startsWith("tg:addlist") || url.startsWith("tg://addlist")) {
-                                        url = url.replace("tg:addlist", "tg://telegram.org").replace("tg://addlist", "tg://telegram.org");
+                                    } else if (url.startsWith("orbit:addlist") || url.startsWith("orbit://addlist")) {
+                                        url = url.replace("orbit:addlist", "orbit://getorbit.click").replace("orbit://addlist", "orbit://getorbit.click");
                                         data = Uri.parse(url);
                                         folderSlug = data.getQueryParameter("slug");
-                                    } else if (url.startsWith("tg:message") || url.startsWith("tg://message")) {
-                                        url = url.replace("tg:message", "tg://telegram.org").replace("tg://message", "tg://telegram.org");
+                                    } else if (url.startsWith("orbit:message") || url.startsWith("orbit://message")) {
+                                        url = url.replace("orbit:message", "orbit://getorbit.click").replace("orbit://message", "orbit://getorbit.click");
                                         data = Uri.parse(url);
                                         chatLinkSlug = data.getQueryParameter("slug");
-                                    } else if (url.startsWith("tg:stars_topup") || url.startsWith("tg://stars_topup")) {
-                                        url = url.replace("tg:stars_topup", "tg://telegram.org").replace("tg://stars_topup", "tg://telegram.org");
+                                    } else if (url.startsWith("orbit:stars_topup") || url.startsWith("orbit://stars_topup")) {
+                                        url = url.replace("orbit:stars_topup", "orbit://getorbit.click").replace("orbit://stars_topup", "orbit://getorbit.click");
                                         data = Uri.parse(url);
                                         long balance = 0;
                                         try {
@@ -2965,19 +2756,19 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                         }
                                         String purpose = data.getQueryParameter("purpose");
                                         StarsController.getInstance(intentAccount[0]).showStarsTopup(this, balance, purpose);
-                                    } else if (url.startsWith("tg:ton") || url.startsWith("tg://ton")) {
+                                    } else if (url.startsWith("orbit:ton") || url.startsWith("orbit://ton")) {
                                         if (progress != null) {
                                             progress.end();
                                         }
                                         presentFragment(new TONIntroActivity());
                                         return pushOpened;
-                                    } else if (url.startsWith("tg:stars") || url.startsWith("tg://stars")) {
+                                    } else if (url.startsWith("orbit:stars") || url.startsWith("orbit://stars")) {
                                         if (progress != null) {
                                             progress.end();
                                         }
                                         presentFragment(new StarsIntroActivity());
                                         return pushOpened;
-                                    } else if (url.startsWith("tg:send_gift") || url.startsWith("tg://send_gift")) {
+                                    } else if (url.startsWith("orbit:send_gift") || url.startsWith("orbit://send_gift")) {
                                         String toParam = data.getQueryParameter("to");
                                         if (toParam != null && toParam.startsWith("@")) {
                                             toParam = toParam.substring(1);
@@ -3043,7 +2834,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
                                         return pushOpened;
                                     } else {
-                                        unsupportedUrl = url.replace("tg://", "").replace("tg:", "");
+                                        unsupportedUrl = url.replace("orbit://", "").replace("orbit:", "");
                                         int index;
                                         if ((index = unsupportedUrl.indexOf('?')) >= 0) {
                                             unsupportedUrl = unsupportedUrl.substring(0, index);
@@ -3054,7 +2845,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             }
                         }
                         if (intent.hasExtra(EXTRA_ACTION_TOKEN)) {
-                            final boolean success = UserConfig.getInstance(currentAccount).isClientActivated() && "tg".equals(scheme) && unsupportedUrl == null;
+                            final boolean success = UserConfig.getInstance(currentAccount).isClientActivated() && "orbit".equals(scheme) && unsupportedUrl == null;
                             final Action assistAction = new AssistActionBuilder()
                                     .setActionToken(intent.getStringExtra(EXTRA_ACTION_TOKEN))
                                     .setActionStatus(success ? Action.Builder.STATUS_TYPE_COMPLETED : Action.Builder.STATUS_TYPE_FAILED)
@@ -3120,9 +2911,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                             NotificationCenter.getInstance(intentAccount[0]).postNotificationName(NotificationCenter.closeChats);
                                             push_user_id = userId;
                                             String mimeType = cursor.getString(cursor.getColumnIndex(ContactsContract.Data.MIMETYPE));
-                                            if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.org.telegram.messenger.android.call")) {
+                                            if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.click.getorbit.android.call")) {
                                                 audioCallUser = true;
-                                            } else if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.org.telegram.messenger.android.call.video")) {
+                                            } else if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd.click.getorbit.android.call.video")) {
                                                 videoCallUser = true;
                                             }
                                         }
@@ -3478,7 +3269,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     AlertDialog progressDialog = new AlertDialog(LaunchActivity.this, AlertDialog.ALERT_TYPE_SPINNER);
                     progressDialog.setCanCancel(false);
                     progressDialog.show();
-                    byte[] token = Base64.decode(code.substring("tg://login?token=".length()), Base64.URL_SAFE);
+                    byte[] token = Base64.decode(code.substring("orbit://login?token=".length()), Base64.URL_SAFE);
                     TLRPC.TL_auth_acceptLoginToken req = new TLRPC.TL_auth_acceptLoginToken();
                     req.token = token;
                     ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
@@ -8125,17 +7916,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             BulletinFactory.of(container, null).createErrorBulletinSubtitle((String) args[1], (String) args[2], null).show();
                         }
                         break;
-                    case Bulletin.TYPE_APP_ICON: {
-                        LauncherIconController.LauncherIcon icon = (LauncherIconController.LauncherIcon) args[1];
-                        AppIconBulletinLayout layout = new AppIconBulletinLayout(this, icon, null);
-                        int duration = Bulletin.DURATION_SHORT;
-                        if (fragment != null) {
-                            Bulletin.make(fragment, layout, duration).show();
-                        } else {
-                            Bulletin.make(container, layout, duration).show();
-                        }
-                        break;
-                    }
                 }
             }
         } else if (id == NotificationCenter.groupCallUpdated) {

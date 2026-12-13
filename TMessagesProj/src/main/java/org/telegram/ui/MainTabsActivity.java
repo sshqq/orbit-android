@@ -629,11 +629,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             }
         }
         Collections.sort(accountNumbers, (o1, o2) -> {
-            // Group by server first, then by login time within a server.
-            int c = serverLabel(o1).compareToIgnoreCase(serverLabel(o2));
-            if (c != 0) {
-                return c;
-            }
             long l1 = UserConfig.getInstance(o1).loginTime;
             long l2 = UserConfig.getInstance(o2).loginTime;
             return Long.compare(l1, l2);
@@ -642,11 +637,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         ItemOptions o = ItemOptions.makeOptions(this, button);
         if (UserConfig.getActivatedAccountsCount() < UserConfig.MAX_ACCOUNT_COUNT) {
             o.add(R.drawable.msg_addbot, getString(R.string.AddAccount), () -> {
-                // Any account (custom server) may use any free slot; the premium cap
-                // is enforced per-server (Telegram only) in ServerSelectFragment.
                 int availableAccount = org.telegram.owpengram.OwpengramServers.firstFreeAccountSlot();
                 if (availableAccount >= 0) {
-                    presentFragment(new ServerSelectFragment(availableAccount));
+                    org.telegram.owpengram.OrbitLogin.open(this, availableAccount);
                 } else {
                     showDialog(new LimitReachedBottomSheet(this, getContext(), TYPE_ACCOUNTS, currentAccount, null));
                 }
@@ -659,17 +652,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         if (accountNumbers.size() > 0) {
             if (o.getItemsCount() > 0) o.addGap();
-            String lastServer = null;
             for (int acc : accountNumbers) {
                 final int account = acc;
-                final String serverName = serverLabel(acc);
-                if (!serverName.equals(lastServer)) {
-                    if (lastServer != null) {
-                        o.addGap(); // separator between server groups
-                    }
-                    o.addView(serverHeaderView(serverName), LayoutHelper.createLinear(230, LayoutHelper.WRAP_CONTENT));
-                    lastServer = serverName;
-                }
                 final View btn = accountView(acc, currentAccount == acc);
                 btn.setOnClickListener(v -> {
                     if (currentAccount == account) return;
@@ -692,22 +676,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         HintsController.Hint.AccountSwitchHint.doNotShowAgain();
 
         return true;
-    }
-
-    private String serverLabel(int account) {
-        String name = org.telegram.owpengram.OwpengramServers.serverNameForAccount(account);
-        return name != null ? name : getString(R.string.AppName);
-    }
-
-    private android.widget.TextView serverHeaderView(String title) {
-        android.widget.TextView tv = new android.widget.TextView(getContext());
-        tv.setText(title);
-        tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 12);
-        tv.setTypeface(AndroidUtilities.bold());
-        tv.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueHeader));
-        tv.setPadding(dp(16), dp(8), dp(16), dp(4));
-        tv.setAllCaps(true);
-        return tv;
     }
 
     public LinearLayout accountView(int account, boolean selected) {

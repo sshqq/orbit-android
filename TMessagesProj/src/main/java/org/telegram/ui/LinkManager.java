@@ -25,6 +25,7 @@ import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
+import org.telegram.owpengram.OwpengramServers;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.browser.Browser;
@@ -103,38 +104,13 @@ public class LinkManager {
         if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
             return handleHttp(uri);
 
-        if ("tg".equalsIgnoreCase(scheme))
+        if ("orbit".equalsIgnoreCase(scheme))
             return handleTg(uri);
 
         if ("ton".equalsIgnoreCase(scheme))
             return handleTon(uri);
         if ("tc".equalsIgnoreCase(scheme))
             return handleTc(uri);
-        if ("owpg".equalsIgnoreCase(scheme))
-            return handleOwpg(uri);
-
-        return false;
-    }
-
-    // owpg://oauth?token=... and owpg://resolve?domain=oauth&startapp=... are
-    // command-style links (mirroring tg://oauth / tg://resolve), not the
-    // owpg://<server-host>/<path> invite/username form. They must be caught
-    // here, before LaunchActivity's owpg case reinterprets the host as a
-    // server address — otherwise "oauth"/"resolve" gets treated as a host or
-    // username and messages.requestUrlAuth is never sent.
-    private boolean handleOwpg(Uri uri) {
-        final String host = uri.getHost();
-        if (host == null) return false;
-
-        if ("oauth".equalsIgnoreCase(host))
-            return handleOAuth(uri, uri.getQueryParameter("token"));
-
-        if ("resolve".equalsIgnoreCase(host)) {
-            final String domain = uri.getQueryParameter("domain");
-            final String startapp = uri.getQueryParameter("startapp");
-            if ("oauth".equalsIgnoreCase(domain) && !isEmpty(startapp))
-                return handleOAuth(uri, startapp);
-        }
 
         return false;
     }
@@ -147,14 +123,8 @@ public class LinkManager {
     private boolean handleHttp(Uri uri) {
         final String host = uri.getHost();
         if (host == null) return false;
-        final Matcher prefixMatcher = LaunchActivity.PREFIX_T_ME_PATTERN.matcher(host.toLowerCase());
-        final boolean isPrefix = prefixMatcher.find();
-        if (!"telegram.me".equalsIgnoreCase(host) && !"t.me".equalsIgnoreCase(host) && !"telegram.dog".equalsIgnoreCase(host) && !isPrefix)
+        if (!OwpengramServers.isOrbitHost(host))
             return false;
-
-        if (isPrefix) {
-            uri = Uri.parse("https://t.me/" + prefixMatcher.group(1) + (TextUtils.isEmpty(uri.getPath()) ? "" : uri.getPath()) + (TextUtils.isEmpty(uri.getQuery()) ? "" : "?" + uri.getQuery()));
-        }
 
         String path = uri.getPath();
         if (path == null || path.length() <= 1) return false;
@@ -205,7 +175,7 @@ public class LinkManager {
     }
 
     private boolean handleTg(Uri uri) {
-        uri = Uri.parse(uri.toString().replaceFirst("(?i)^tg:(//)?sendgrams&", "tg://sendgrams?"));
+        uri = Uri.parse(uri.toString().replaceFirst("(?i)^orbit:(//)?sendgrams&", "orbit://sendgrams?"));
         uri = normalizeTgUri(uri);
 
         final List<String> _segments = uri.getPathSegments();
@@ -1189,8 +1159,6 @@ public class LinkManager {
                 scrollTo("liteModeRow");
             if ("stickers-and-emoji".equalsIgnoreCase(second))
                 scrollTo("stickersRow");
-            if ("app-icon".equalsIgnoreCase(second))
-                scrollTo("appIconSelectorRow");
             if ("tap-for-next-media".equalsIgnoreCase(second))
                 scrollTo("nextMediaTapRow");
 
@@ -1856,9 +1824,7 @@ public class LinkManager {
                 case "https": {
                     if (path.isEmpty()) return false;
                     String host = uri.getHost().toLowerCase();
-                    Matcher prefixMatcher = LaunchActivity.PREFIX_T_ME_PATTERN.matcher(host);
-                    boolean isPrefix = prefixMatcher.find();
-                    if (host.equals("telegram.me") || host.equals("t.me") || host.equals("telegram.dog") || isPrefix) {
+                    if (OwpengramServers.isOrbitHost(host)) {
                         ArrayList<String> segments = new ArrayList<>(uri.getPathSegments());
                         if (segments.size() > 0 && segments.get(0).equals("s")) {
                             segments.remove(0);
@@ -1897,8 +1863,8 @@ public class LinkManager {
                     }
                     break;
                 }
-                case "tg": {
-                    if (url.startsWith("tg:resolve") || url.startsWith("tg://resolve")) {
+                case "orbit": {
+                    if (url.startsWith("orbit:resolve") || url.startsWith("orbit://resolve")) {
                         return !TextUtils.isEmpty(uri.getQueryParameter("appname"));
                     }
                     break;

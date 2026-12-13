@@ -989,7 +989,7 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
         if (files != null) {
             for (int a = 0; a < files.length; a++) {
                 File file = files[a];
-                if (file.isDirectory() && file.getName().equals("OwpenGram")) {
+                if (file.isDirectory() && file.getName().equals("Orbit")) {
                     checkDirectory(file);
                     continue;
                 }
@@ -1363,10 +1363,10 @@ public class ChatAttachAlertDocumentLayout extends ChatAttachAlert.AttachAlertLa
 
         ListItem fs;
         try {
-            File telegramPath = new File(ApplicationLoader.applicationContext.getExternalFilesDir(null), "OwpenGram");
+            File telegramPath = new File(ApplicationLoader.applicationContext.getExternalFilesDir(null), "Orbit");
             if (telegramPath.exists()) {
                 fs = new ListItem();
-                fs.title = "OwpenGram";
+                fs.title = "Orbit";
                 fs.subtitle = LocaleController.getString(R.string.AppFolderInfo);
                 fs.icon = R.drawable.files_folder;
                 fs.file = telegramPath;

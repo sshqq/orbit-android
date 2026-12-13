@@ -83,7 +83,7 @@ import org.telegram.ui.Components.RLottieImageView;
 import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Components.SimpleThemeDescription;
 import org.telegram.ui.Components.voip.CellFlickerDrawable;
-import org.telegram.owpengram.OwpengramServers;
+import org.telegram.owpengram.OrbitLogin;
 
 import java.util.ArrayList;
 
@@ -408,10 +408,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
                 return;
             }
             startPressed = true;
-            presentFragment(new ServerSelectFragment());
-            // Reset so the button works again if the user navigates back from the
-            // server picker (ServerSelectFragment is pushed on top, not finishing intro).
-            startPressed = false;
+            openLogin();
         });
 
         bottomPages = new BottomPagesView(context, viewPager, 6);
@@ -439,8 +436,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
 
                         NotificationCenter.getGlobalInstance().removeObserver(this, id);
                         AndroidUtilities.runOnUIThread(()->{
-                            presentFragment(new LoginActivity().setIntroView(frameContainerView, startMessagingButton), true);
-                            destroyed = true;
+                            openLogin();
                         }, 100);
                     }
                 }
@@ -462,6 +458,13 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
         updateColors(false);
 
         return fragmentView;
+    }
+
+    private void openLogin() {
+        OrbitLogin.prepare(this, currentAccount, emailSignupEnabled -> {
+            presentFragment(new LoginActivity().setEmailSignupEnabled(emailSignupEnabled).setIntroView(frameContainerView, startMessagingButton), true);
+            destroyed = true;
+        });
     }
 
     @SuppressLint("SourceLockedOrientationActivity")

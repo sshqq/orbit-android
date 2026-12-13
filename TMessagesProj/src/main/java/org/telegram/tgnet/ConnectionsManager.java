@@ -898,6 +898,9 @@ public class ConnectionsManager extends BaseController {
     }
 
     public static void onRequestNewServerIpAndPort(final int second, final int currentAccount) {
+        if (!USE_DNS_CONFIG) {
+            return;
+        }
         Utilities.globalQueue.postRunnable(() -> {
             boolean networkOnline = ApplicationLoader.isNetworkOnline();
             Utilities.stageQueue.postRunnable(() -> {
@@ -1042,6 +1045,9 @@ public class ConnectionsManager extends BaseController {
     public static native void native_cancelRequestsForGuid(int currentAccount, int guid);
     public static native void native_bindRequestToGuid(int currentAccount, int requestToken, int guid);
     public static native void native_applyDatacenterAddress(int currentAccount, int datacenterId, String ipAddress, int port);
+    // Backup addresses from public DNS belong to Telegram: Orbit has one fixed address.
+    private static final boolean USE_DNS_CONFIG = false;
+
     public static native void native_applyServerConfig(int currentAccount, String host, int port, boolean isTelegram, int mainDcId, String pemKey, long fingerprint, boolean resetKeys);
     public static native int native_getConnectionState(int currentAccount);
     public static native void native_setUserId(int currentAccount, long id);
