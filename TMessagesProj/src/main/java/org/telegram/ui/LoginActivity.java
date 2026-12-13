@@ -147,6 +147,7 @@ import org.telegram.messenger.SRPHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.browser.Browser;
 import org.telegram.owpengram.EmailSignupPhone;
 import org.telegram.owpengram.OrbitCountry;
 import org.telegram.owpengram.OwpengramServers;
