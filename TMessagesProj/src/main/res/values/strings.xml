@@ -9250,7 +9250,7 @@
     <string name="PublicPostsMore">Show more \></string>
     <string name="AppsTabInfo">Which apps are included here? **Learn \>**</string>
     <string name="AppsTabInfoTitle">Top Mini Apps</string>
-    <string name="AppsTabInfoText">This catalogue ranks mini apps based on their daily revenue, measured in Stars. To be listed, developers must set their main mini apps in @botfather (as described [here](https://core.telegram.org/bots/webapps#launching-the-main-mini-app)), have over **1,000** daily users, and earn a daily revenue above **1,000** Stars, based on the weekly average.</string>
+    <string name="AppsTabInfoText">This catalogue ranks mini apps based on their daily revenue, measured in Stars. To be listed, mini apps must have over **1,000** daily users, and earn a daily revenue above **1,000** Stars, based on the weekly average.</string>
     <string name="AppsTabInfoButton">Understood</string>
     <string name="ScheduledTimeApprox">appx. %s</string>
     <string name="VideoConversionTitle">Improving Video...</string>

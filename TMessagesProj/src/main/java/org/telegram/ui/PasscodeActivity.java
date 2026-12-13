@@ -1048,15 +1048,13 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
             }
             keyboardView.setEditText(null);
 
- else {
-                animateSuccessAnimation(() -> {
-                    presentFragment(new PasscodeActivity(TYPE_MANAGE_CODE_SETTINGS), true);
-                    if (openedSettings != null) {
-                        AndroidUtilities.runOnUIThread(openedSettings);
-                        openedSettings = null;
-                    }
-                });
-            }
+            animateSuccessAnimation(() -> {
+                presentFragment(new PasscodeActivity(TYPE_MANAGE_CODE_SETTINGS), true);
+                if (openedSettings != null) {
+                    AndroidUtilities.runOnUIThread(openedSettings);
+                    openedSettings = null;
+                }
+            });
         }
     }
 
