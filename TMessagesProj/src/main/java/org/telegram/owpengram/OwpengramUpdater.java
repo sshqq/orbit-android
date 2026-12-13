@@ -21,7 +21,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Finds out whether a newer OwpenGram release is published on GitHub, the same
+ * Finds out whether a newer Orbit release is published on GitHub, the same
  * source the desktop client's updater reads, and hands it to the stock update
  * dialog as an ordinary help.appUpdate.
  *
@@ -35,7 +35,7 @@ import java.util.regex.Pattern;
  */
 public final class OwpengramUpdater {
 
-    private static final String LATEST_RELEASE_URL = "https://api.github.com/repos/owpengram/owpengram-android-client/releases/latest";
+    private static final String LATEST_RELEASE_URL = "https://api.github.com/repos/sshqq/orbit-android/releases/latest";
     private static final long CHECK_INTERVAL_MS = 12L * 60 * 60 * 1000;
     private static final long PROMPT_INTERVAL_MS = 24L * 60 * 60 * 1000;
     private static final int MAX_RESPONSE_BYTES = 512 * 1024;
@@ -123,7 +123,7 @@ public final class OwpengramUpdater {
             connection.setConnectTimeout(10_000);
             connection.setReadTimeout(15_000);
             connection.setRequestProperty("Accept", "application/vnd.github+json");
-            connection.setRequestProperty("User-Agent", "OwpenGram-Android/" + BuildVars.owpengramBuildLabel(BuildVars.OWPENGRAM_BUILD));
+            connection.setRequestProperty("User-Agent", "Orbit-Android/" + BuildVars.owpengramBuildLabel(BuildVars.OWPENGRAM_BUILD));
             if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
                 throw new IllegalStateException("GitHub answered " + connection.getResponseCode());
             }

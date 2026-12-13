@@ -1427,20 +1427,7 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
                     ),
                     prefs.getBoolean("EnableReactionsMessages", true)
                 ));
-                storiesRow = items.size();
-                items.add(ItemInner.asCheck2(
-                    BUTTON_STORIES_REACTIONS,
-                    R.drawable.msg_stories_saved,
-                    getString(R.string.NotifyMeAboutStoriesReactions),
-                    getString(
-                        !prefs.getBoolean("EnableReactionsStories", true) ?
-                            R.string.NotifyFromNobody :
-                        prefs.getBoolean("EnableReactionsStoriesContacts", false) ?
-                            R.string.NotifyFromContacts :
-                            R.string.NotifyFromEveryone
-                    ),
-                    prefs.getBoolean("EnableReactionsStories", true)
-                ));
+
                 items.add(ItemInner.asShadow(-1, null));
             } else {
                 int text;

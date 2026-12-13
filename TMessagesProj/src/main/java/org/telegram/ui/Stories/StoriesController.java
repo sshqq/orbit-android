@@ -187,10 +187,7 @@ public class StoriesController {
     }
 
     public void loadAllStories() {
-        if (!firstLoad) {
-            loadStories();
-            loadStoriesRead();
-        }
+        // Orbit has no stories: the server's updates are still parsed, nothing is requested
     }
 
     private void loadStoriesRead() {
@@ -248,20 +245,7 @@ public class StoriesController {
     }
 
     public boolean hasStories(long dialogId) {
-        if (dialogId == 0) {
-            return false;
-        }
-        if (hasUploadingStories(dialogId)) {
-            return true;
-        }
-        if (isLastUploadingFailed(dialogId)) {
-            return true;
-        }
-        TL_stories.PeerStories stories = allStoriesMap.get(dialogId);
-        if (stories == null) {
-            stories = getStoriesFromFullPeer(dialogId);
-        }
-        return stories != null && !stories.stories.isEmpty();
+        return false;
     }
 
     public TL_stories.PeerStories getStoriesFromFullPeer(long dialogId) {
@@ -281,34 +265,15 @@ public class StoriesController {
     }
 
     public boolean hasStories() {
-        return (dialogListStories != null && dialogListStories.size() > 0) || hasSelfStories();
+        return false;
     }
 
     public void loadStories() {
-        if (firstLoad) {
-            loadingFromDatabase = true;
-            storiesStorage.getAllStories(allStories -> {
-                loadingFromDatabase = false;
-                if (allStories != null) {
-                    processAllStoriesResponse(allStories, false, true, false);
-                    loadFromServer(false);
-                    loadFromServer(true);
-                } else {
-                    cleanup();
-                    loadStories();
-                }
-            });
-        } else {
-            loadFromServer(false);
-            loadFromServer(true);
-        }
         firstLoad = false;
     }
 
     public void loadHiddenStories() {
-        if (hasMoreHidden) {
-            loadFromServer(true);
-        }
+        // see loadAllStories()
     }
 
     public void toggleHidden(long dialogId, boolean hide, boolean request, boolean notify) {
@@ -1116,14 +1081,6 @@ public class StoriesController {
     }
 
     public boolean hasSelfStories() {
-        long clientUserId = UserConfig.getInstance(currentAccount).clientUserId;
-        TL_stories.PeerStories storyItem = allStoriesMap.get(clientUserId);
-        if (storyItem != null && !storyItem.stories.isEmpty()) {
-            return true;
-        }
-        if (!Utilities.isNullOrEmpty(uploadingStoriesByDialogId.get(clientUserId))) {
-            return true;
-        }
         return false;
     }
 
@@ -1382,71 +1339,14 @@ public class StoriesController {
     }
 
     public boolean hasUnreadStories(long dialogId) {
-        TL_stories.PeerStories userStories = allStoriesMap.get(dialogId);
-        if (userStories == null) {
-            userStories = getStoriesFromFullPeer(dialogId);
-        }
-        if (userStories == null) {
-            return false;
-        }
-        if (dialogId == UserConfig.getInstance(currentAccount).getClientUserId()) {
-            if (!Utilities.isNullOrEmpty(uploadingStoriesByDialogId.get(dialogId))) {
-                return true;
-            }
-        }
-        for (int i = 0; i < userStories.stories.size(); i++) {
-            TL_stories.StoryItem storyItem = userStories.stories.get(i);
-            if (storyItem == null) continue;
-//            if (userStories.stories.get(i).justUploaded) {
-//                return true;
-//            }
-            if (storyItem.id > userStories.max_read_id) {
-                return true;
-            }
-        }
         return false;
     }
 
     public int hasUnreadStoriesLive(long dialogId) {
-        TL_stories.PeerStories userStories = allStoriesMap.get(dialogId);
-        if (userStories == null) {
-            userStories = getStoriesFromFullPeer(dialogId);
-        }
-        if (userStories == null) {
-            return 0;
-        }
-        if (dialogId == UserConfig.getInstance(currentAccount).getClientUserId()) {
-            if (!Utilities.isNullOrEmpty(uploadingStoriesByDialogId.get(dialogId))) {
-                return 1;
-            }
-        }
-        for (int i = 0; i < userStories.stories.size(); i++) {
-            TL_stories.StoryItem storyItem = userStories.stories.get(i);
-            if (storyItem == null) continue;
-            if (storyItem.media instanceof TLRPC.TL_messageMediaVideoStream) {
-                return 2;
-            }
-            if (storyItem.id > userStories.max_read_id) {
-                return 1;
-            }
-        }
         return 0;
     }
 
     public boolean hasLiveStory(long dialogId) {
-        TL_stories.PeerStories userStories = allStoriesMap.get(dialogId);
-        if (userStories == null) {
-            userStories = getStoriesFromFullPeer(dialogId);
-        }
-        if (userStories == null) {
-            return false;
-        }
-        for (int i = userStories.stories.size() - 1; i >= 0; i--) {
-            final TL_stories.StoryItem storyItem = userStories.stories.get(i);
-            if (storyItem == null) continue;
-            if (storyItem.media instanceof TLRPC.TL_messageMediaVideoStream)
-                return true;
-        }
         return false;
     }
 
@@ -1455,41 +1355,6 @@ public class StoriesController {
     }
 
     public int getUnreadState(long dialogId, int storyId) {
-        if (dialogId == 0) {
-            return STATE_READ;
-        }
-        TL_stories.PeerStories peerStories = allStoriesMap.get(dialogId);
-        if (peerStories == null) {
-            peerStories = getStoriesFromFullPeer(dialogId);
-        }
-        if (peerStories == null) {
-            return STATE_READ;
-        }
-        if (dialogId == UserConfig.getInstance(currentAccount).getClientUserId()) {
-            if (!Utilities.isNullOrEmpty(uploadingStoriesByDialogId.get(dialogId))) {
-                return STATE_UNREAD;
-            }
-        }
-        boolean hasUnread = false;
-        int maxReadId = Math.max(peerStories.max_read_id, dialogIdToMaxReadId.get(dialogId, 0));
-        for (int i = 0; i < peerStories.stories.size(); i++) {
-            if (peerStories.stories.get(i).media instanceof TLRPC.TL_messageMediaVideoStream) {
-                return STATE_LIVE;
-            }
-            if ((storyId == 0 || peerStories.stories.get(i).id == storyId) && peerStories.stories.get(i).id > maxReadId) {
-                hasUnread = true;
-                if (peerStories.stories.get(i).close_friends) {
-                    return STATE_UNREAD_CLOSE_FRIEND;
-                }
-            }
-        }
-        if (isLastUploadingFailed(dialogId)) {
-            return STATE_READ;
-        }
-        if (hasUnread) {
-            return STATE_UNREAD;
-        }
-
         return STATE_READ;
     }
 
@@ -1737,11 +1602,7 @@ public class StoriesController {
     }
 
     public int getTotalStoriesCount(boolean hidden) {
-        if (hidden) {
-            return hasMoreHidden ? Math.max(1, totalStoriesCountHidden) : hiddenListStories.size();
-        } else {
-            return hasMore ? Math.max(1, totalStoriesCount) : dialogListStories.size();
-        }
+        return 0;
     }
 
     public void putStories(long dialogId, TL_stories.PeerStories stories) {
@@ -1794,7 +1655,7 @@ public class StoriesController {
     }
 
     public boolean hasHiddenStories() {
-        return !hiddenListStories.isEmpty();
+        return false;
     }
 
     public void checkExpiredStories() {
@@ -4551,76 +4412,7 @@ public class StoriesController {
     }
 
     public void canSendStoryFor(long dialogId, Utilities.Callback<Boolean> consumer, boolean showLimitsBottomSheet, Theme.ResourcesProvider resourcesProvider) {
-        final TL_stories.TL_stories_canSendStory tl_stories_canSendStory = new TL_stories.TL_stories_canSendStory();
-        tl_stories_canSendStory.peer = MessagesController.getInstance(currentAccount).getInputPeer(dialogId);
-        ConnectionsManager.getInstance(currentAccount).sendRequest(tl_stories_canSendStory, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
-            if (err != null) {
-                if (err.text.contains("BOOSTS_REQUIRED")) {
-                    if (showLimitsBottomSheet) {
-                        MessagesController messagesController = MessagesController.getInstance(currentAccount);
-                        messagesController.getBoostsController().getBoostsStats(dialogId, boostsStatus -> {
-                            if (boostsStatus == null) {
-                                consumer.run(false);
-                                return;
-                            }
-                            messagesController.getBoostsController().userCanBoostChannel(dialogId, boostsStatus, canApplyBoost -> {
-                                if (canApplyBoost == null) {
-                                    consumer.run(false);
-                                    return;
-                                }
-                                BaseFragment lastFragment = LaunchActivity.getLastFragment();
-                                Runnable runnable = null;
-                                if (canPostStories(dialogId)) {
-                                    runnable = () -> {
-                                        TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
-                                        BaseFragment fragment = StatisticActivity.create(chat);
-                                        BaseFragment lastFragment1 = LaunchActivity.getLastFragment();
-                                        if (lastFragment1 != null) {
-                                            if (StoryRecorder.isVisible()) {
-                                                BaseFragment.BottomSheetParams params = new BaseFragment.BottomSheetParams();
-                                                params.transitionFromLeft = true;
-                                                lastFragment1.showAsSheet(fragment, params);
-                                            } else {
-                                                lastFragment1.presentFragment(fragment);
-                                            }
-                                        }
-                                    };
-                                }
-                                LimitReachedBottomSheet.openBoostsForPostingStories(lastFragment, dialogId, canApplyBoost, boostsStatus, runnable);
-                                consumer.run(false);
-                            });
-                            consumer.run(false);
-                        });
-                    } else {
-                        consumer.run(false);
-                    }
-                } else if (err.text.startsWith("STORY_LIVE_ALREADY_")) {
-                    BaseFragment lastFragment = LaunchActivity.getLastFragment();
-                    if (showLimitsBottomSheet && lastFragment != null) {
-                        new AlertDialog.Builder(lastFragment.getContext(), resourcesProvider)
-                            .setTitle(getString(R.string.LiveStoryAlreadyStreamingTitle))
-                            .setMessage(getString(R.string.LiveStoryAlreadyStreaming))
-                            .setPositiveButton(getString(R.string.OK), null)
-                            .show();
-                    }
-                    consumer.run(false);
-                } else if (err.text.equalsIgnoreCase("PREMIUM_ACCOUNT_REQUIRED")) {
-                    BaseFragment lastFragment = LaunchActivity.getLastFragment();
-                    if (showLimitsBottomSheet && lastFragment != null) {
-                        lastFragment.showDialog(new PremiumFeatureBottomSheet(lastFragment, PremiumPreviewFragment.PREMIUM_FEATURE_STORIES, true));
-                    }
-                    consumer.run(false);
-                } else {
-                    BulletinFactory bulletinFactory = BulletinFactory.global();
-                    if (bulletinFactory != null) {
-                        bulletinFactory.showForError(err);
-                    }
-                    consumer.run(false);
-                }
-            } else {
-                consumer.run(true);
-            }
-        }), ConnectionsManager.RequestFlagDoNotWaitFloodWait);
+        consumer.run(false);
     }
 
     public boolean checkStoryError(TLRPC.TL_error err) {
@@ -4763,42 +4555,23 @@ public class StoriesController {
     }
 
     public boolean canEditStories(long dialogId) {
-        if (dialogId < 0) {
-            TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
-            if (chat == null) {
-                return false;
-            }
-            return chat.creator || chat.admin_rights != null && chat.admin_rights.edit_stories;
-        }
         return false;
     }
 
     public boolean canEditStoryAlbums(long dialogId) {
-        return UserConfig.getInstance(currentAccount).getClientUserId() == dialogId || canEditStories(dialogId);
+        return false;
     }
 
     public boolean canPostStories(TLRPC.Chat chat) {
-        if (chat == null || !ChatObject.isBoostSupported(chat)) {
-            return false;
-        }
-        return chat.creator || chat.admin_rights != null && chat.admin_rights.post_stories;
+        return false;
     }
 
     public boolean canEditStories(TLRPC.Chat chat) {
-        if (chat == null || !ChatObject.isBoostSupported(chat)) {
-            return false;
-        }
-        return chat.creator || chat.admin_rights != null && chat.admin_rights.edit_stories;
+        return false;
     }
 
     public boolean canPostStories(long dialogId) {
-        if (dialogId < 0) {
-            TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
-            if (chat == null || !ChatObject.isBoostSupported(chat)) {
-                return false;
-            }
-            return chat.creator || chat.admin_rights != null && chat.admin_rights.post_stories;
-        } else if (dialogId > 0) {
+        if (dialogId > 0) {
             TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(dialogId);
             if (user != null && user.bot && user.bot_can_edit) {
                 return true;

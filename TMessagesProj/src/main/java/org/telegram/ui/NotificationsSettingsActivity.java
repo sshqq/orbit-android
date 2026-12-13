@@ -182,7 +182,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
         privateRow = rowCount++;
         groupRow = rowCount++;
         channelsRow = rowCount++;
-        storiesRow = rowCount++;
+        storiesRow = -1;
         reactionsRow = rowCount++;
         notificationsSection2Row = rowCount++;
 

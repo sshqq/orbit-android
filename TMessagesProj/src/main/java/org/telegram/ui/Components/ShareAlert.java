@@ -427,7 +427,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         }
 
         this.resourcesProvider = theme;
-        this.includeStory = includeStory;
+        this.includeStory = false;
 
         parentActivity = AndroidUtilities.findActivity(context);
 

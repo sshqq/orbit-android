@@ -641,7 +641,7 @@ public class DataAutoDownloadActivity extends BaseFragment {
             photosRow = rowCount++;
             videosRow = rowCount++;
             filesRow = rowCount++;
-            storiesRow = rowCount++;
+            storiesRow = -1;
             typeSectionRow = rowCount++;
         } else {
             usageHeaderRow = -1;
