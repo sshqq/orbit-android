@@ -78,7 +78,6 @@ import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 import org.telegram.ui.Stories.recorder.HintView2;
-import org.telegram.ui.TON.TONIntroActivity;
 
 import java.util.ArrayList;
 
@@ -364,7 +363,7 @@ public class GiftOfferSheet extends BottomSheetWithRecyclerListView {
                 if (inputAmount.currency == AmountUtils.Currency.STARS) {
                     new StarsIntroActivity.StarsNeededSheet(context, resourcesProvider, inputAmount.asDecimal(), StarsIntroActivity.StarsNeededSheet.TYPE_STAR_GIFT_BUY_RESALE, null, null, dialogId).show();
                 } else if (inputAmount.currency == AmountUtils.Currency.TON){
-                    new TONIntroActivity.StarsNeededSheet(context, resourcesProvider, inputAmount, true, null).show();
+                    BulletinFactory.showError("BALANCE_TOO_LOW");
                 }
             } else {
                 openConfirmAlert();

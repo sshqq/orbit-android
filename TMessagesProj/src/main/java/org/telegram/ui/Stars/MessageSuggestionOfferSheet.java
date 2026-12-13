@@ -37,6 +37,7 @@ import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ChatActivity;
+import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.AnimatedTextView;
 import org.telegram.ui.Components.ColoredImageSpan;
@@ -47,7 +48,6 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.OutlineTextContainerView;
 import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
-import org.telegram.ui.TON.TONIntroActivity;
 
 import java.util.ArrayList;
 import java.util.concurrent.TimeUnit;
@@ -324,7 +324,7 @@ public class MessageSuggestionOfferSheet extends BottomSheet {
                 if (inputAmount.currency == AmountUtils.Currency.STARS) {
                     new StarsIntroActivity.StarsNeededSheet(context, resourcesProvider, inputAmount.asDecimal(), StarsIntroActivity.StarsNeededSheet.TYPE_PRIVATE_MESSAGE, ForumUtilities.getMonoForumTitle(currentAccount, dialogId, true), null, dialogId).show();
                 } else if (inputAmount.currency == AmountUtils.Currency.TON){
-                    new TONIntroActivity.StarsNeededSheet(context, resourcesProvider, inputAmount, true, null).show();
+                    BulletinFactory.showError("BALANCE_TOO_LOW");
                 }
             } else {
                 callback.run(MessageSuggestionParams.of(inputAmount, selectedTime));
@@ -410,17 +410,6 @@ public class MessageSuggestionOfferSheet extends BottomSheet {
         if (!inputAmount.isZero() && getInputAmountMin().asNano() > inputAmount.asNano()) {
             inputAmountError |= ERROR_FLAG_AMOUNT_TOO_SMALL;
         }
-
-        /*if (!isMonoForumAdmin && !TONIntroActivity.allowTopUp() && inputAmount.currency == AmountUtils.Currency.TON) {
-            if (StarsController.getTonInstance(currentAccount).balanceAvailable()) {
-                if (inputAmount.asNano() > StarsController.getTonInstance(currentAccount).getBalanceAmount().asNano()) {
-                    inputAmountError |= ERROR_FLAG_AMOUNT_NOT_ENOUGH;
-                }
-            }
-        }*/
-
-
-
 
         final boolean currencyChanged = force || oldAmount.currency != inputAmount.currency;
         final boolean amountChanged = force || oldAmount.asNano() != inputAmount.asNano();

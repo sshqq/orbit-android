@@ -214,7 +214,6 @@ import org.telegram.ui.Stars.StarsController;
 import org.telegram.ui.Stars.StarsIntroActivity;
 import org.telegram.ui.Stories.StealthModeAlert;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
-import org.telegram.ui.Wallet.WalletActivity;
 import org.telegram.ui.bots.BotWebViewSheet;
 import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.BulletinFactory;
@@ -512,12 +511,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private ActionBarMenuItem doneItem;
     private ProxyDrawable proxyDrawable;
     private ActionBarMenuSubItem proxyMenuSubItem;
-    private HintView2 storyHint;
     private HintView2 storyPremiumHint;
-    private boolean canShowStoryHint;
-    private boolean storyHintShown;
     private FragmentFloatingButton floatingButton3;
-    private FragmentFloatingButton floatingButtonStories;
     private ButtonWithCounterView addChatsToCommunityButton;
     private ChatActivityFadeView communityBottomFadeView;
     private ChatAvatarContainer avatarContainer;
@@ -3252,9 +3247,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         }
                     }
                     if (!onlySelect) {
-                        if (storyHint != null) {
-                            storyHint.hide();
-                        }
                         if (storyPremiumHint != null) {
                             storyPremiumHint.hide();
                         }
@@ -4639,12 +4631,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         });
         searchTabsAndFiltersLayout.addView(filtersView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP));
 
-        floatingButtonStories = new FragmentFloatingButton(context, resourceProvider, true);
-        floatingButtonStories.setContentDescription(getString(R.string.StoryPrivacyButtonPost));
-        floatingButtonStories.setImageResource(R.drawable.outline_fab_story_24);
-        floatingButtonStories.setOnClickListener(v -> openStoriesRecorder());
-        contentView.addView(floatingButtonStories, FragmentFloatingButton.createSubButtonLayoutParams());
-
         floatingButton3 = new FragmentFloatingButton(context, resourceProvider);
         contentView.addView(floatingButton3, FragmentFloatingButton.createDefaultLayoutParams());
         floatingButton3.setOnClickListener(v -> {
@@ -4669,22 +4655,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 openWriteContacts();
             }
         });
-
-        if (!isArchive() && initialDialogsType == DIALOGS_TYPE_DEFAULT) {
-            if (MessagesController.getInstance(currentAccount).getMainSettings().getBoolean("storyhint", true)) {
-                storyHint = new HintView2(context, HintView2.DIRECTION_RIGHT)
-                        .setRounding(8)
-                        .setDuration(8_000)
-                        .setCloseButton(true)
-                        .setMaxWidth(165)
-                        .setMultilineText(true)
-                        .setText(AndroidUtilities.replaceCharSequence("%s", LocaleController.getString(R.string.StoryCameraHint), StoryRecorder.cameraBtnSpan(context)))
-                        .setJoint(1, -40)
-                        .setBgColor(getThemedColor(Theme.key_undo_background))
-                        .setOnHiddenListener(() -> MessagesController.getInstance(currentAccount).getMainSettings().edit().putBoolean("storyhint", false).commit());
-                contentView.addView(storyHint, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 160, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL, 0, 0, 80, 0));
-            }
-        }
 
         updateStoriesPosting();
 
@@ -7142,9 +7112,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             }
         }
-        if (storyHint != null) {
-            storyHint.hide();
-        }
         if (storyPremiumHint != null) {
             storyPremiumHint.hide();
         }
@@ -7266,7 +7233,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         super.onBecomeFullyHidden();
         checkUi_mainTabsVisible();
-        canShowStoryHint = true;
     }
 
     @Override
@@ -7284,11 +7250,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 preferences.edit().putBoolean("archivehint", false).commit();
                 showArchiveHelp();
             }
-        }
-        if (canShowStoryHint && !storyHintShown && storyHint != null && storiesEnabled) {
-            storyHintShown = true;
-            canShowStoryHint = false;
-            storyHint.show();
         }
         AndroidUtilities.runOnUIThread(this::createSearchViewPager, 200);
     }
@@ -8778,9 +8739,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (floatingButton3 != null) {
             floatingButton3.setButtonVisible(isVisible, animated);
         }
-        if (floatingButtonStories != null) {
-            floatingButtonStories.setButtonVisible(isVisible, animated);
-        }
     }
 
     private void updateFloatingButtonOffset() {
@@ -8791,12 +8749,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (floatingButton3 != null) {
             floatingButton3.setTranslationY(baseTranslationY);
         }
-        if (floatingButtonStories != null) {
-            floatingButtonStories.setTranslationY(baseTranslationY - dp(52));
-            if (storyHint != null) {
-                storyHint.setTranslationY(baseTranslationY - dp(52));
-            }
-        }
     }
 
     public boolean storiesEnabled = true;
@@ -8804,9 +8756,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final boolean storiesEnabled = getMessagesController().storiesEnabled();
         if (this.storiesEnabled != storiesEnabled) {
             updateFloatingButtonOffset();
-            if (!this.storiesEnabled && storiesEnabled && storyHint != null) {
-                storyHint.show();
-            }
             this.storiesEnabled = storiesEnabled;
         }
 
@@ -11097,9 +11046,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         updateFloatingButtonVisibility(true);
 
         if (hide) {
-            if (storyHint != null) {
-                storyHint.hide();
-            }
             if (storyPremiumHint != null) {
                 storyPremiumHint.hide();
             }
@@ -13188,9 +13134,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return;
         }
 
-        if (storyHint != null) {
-            storyHint.hide();
-        }
 
         final StoriesController.StoryLimit storyLimit = MessagesController.getInstance(currentAccount).getStoriesController().checkStoryLimit();
         if (storyLimit != null && storyLimit.active(currentAccount, 1)) {
@@ -13388,33 +13331,27 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (ApplicationLoader.applicationLoaderInstance != null) {
             ApplicationLoader.applicationLoaderInstance.addItemOptions(io);
         }
-        if (getMessagesController().config.walletAvailable.get()) {
-            io.add(R.drawable.ic_gram, LocaleController.getString(R.string.WalletAttachMoney), () -> {
-                presentFragment(new WalletActivity());
-            });
-        } else {
-            TLRPC.TL_attachMenuBots menuBots = MediaDataController.getInstance(UserConfig.selectedAccount).getAttachMenuBots();
-            if (launchActivity != null && menuBots != null && menuBots.bots != null && !menuBots.bots.isEmpty()) {
-                for (TLRPC.TL_attachMenuBot attachMenuBot : menuBots.bots) {
-                    if (attachMenuBot.show_in_side_menu) {
-                        io.addBot(attachMenuBot, () -> {
-                            if (attachMenuBot.inactive || attachMenuBot.side_menu_disclaimer_needed) {
-                                WebAppDisclaimerAlert.show(getContext(), (allowSendMessage) -> {
-                                    TLRPC.TL_messages_toggleBotInAttachMenu botRequest = new TLRPC.TL_messages_toggleBotInAttachMenu();
-                                    botRequest.bot = MessagesController.getInstance(currentAccount).getInputUser(attachMenuBot.bot_id);
-                                    botRequest.enabled = true;
-                                    botRequest.write_allowed = true;
-                                    ConnectionsManager.getInstance(currentAccount).sendRequest(botRequest, (response2, error2) -> AndroidUtilities.runOnUIThread(() -> {
-                                        attachMenuBot.inactive = attachMenuBot.side_menu_disclaimer_needed = false;
-                                        LaunchActivity.showAttachMenuBot(launchActivity, currentAccount, attachMenuBot, null, true);
-                                        MediaDataController.getInstance(currentAccount).updateAttachMenuBotsInCache();
-                                    }), ConnectionsManager.RequestFlagInvokeAfter | ConnectionsManager.RequestFlagFailOnServerErrors);
-                                }, null, null);
-                            } else {
-                                LaunchActivity.showAttachMenuBot(launchActivity, currentAccount, attachMenuBot, null, true);
-                            }
-                        }, () -> BotWebViewSheet.deleteBot(currentAccount, attachMenuBot.bot_id, null));
-                    }
+        TLRPC.TL_attachMenuBots menuBots = MediaDataController.getInstance(UserConfig.selectedAccount).getAttachMenuBots();
+        if (launchActivity != null && menuBots != null && menuBots.bots != null && !menuBots.bots.isEmpty()) {
+            for (TLRPC.TL_attachMenuBot attachMenuBot : menuBots.bots) {
+                if (attachMenuBot.show_in_side_menu) {
+                    io.addBot(attachMenuBot, () -> {
+                        if (attachMenuBot.inactive || attachMenuBot.side_menu_disclaimer_needed) {
+                            WebAppDisclaimerAlert.show(getContext(), (allowSendMessage) -> {
+                                TLRPC.TL_messages_toggleBotInAttachMenu botRequest = new TLRPC.TL_messages_toggleBotInAttachMenu();
+                                botRequest.bot = MessagesController.getInstance(currentAccount).getInputUser(attachMenuBot.bot_id);
+                                botRequest.enabled = true;
+                                botRequest.write_allowed = true;
+                                ConnectionsManager.getInstance(currentAccount).sendRequest(botRequest, (response2, error2) -> AndroidUtilities.runOnUIThread(() -> {
+                                    attachMenuBot.inactive = attachMenuBot.side_menu_disclaimer_needed = false;
+                                    LaunchActivity.showAttachMenuBot(launchActivity, currentAccount, attachMenuBot, null, true);
+                                    MediaDataController.getInstance(currentAccount).updateAttachMenuBotsInCache();
+                                }), ConnectionsManager.RequestFlagInvokeAfter | ConnectionsManager.RequestFlagFailOnServerErrors);
+                            }, null, null);
+                        } else {
+                            LaunchActivity.showAttachMenuBot(launchActivity, currentAccount, attachMenuBot, null, true);
+                        }
+                    }, () -> BotWebViewSheet.deleteBot(currentAccount, attachMenuBot.bot_id, null));
                 }
             }
         }
@@ -14136,9 +14073,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (writeButton != null) {
                 writeButton.setScrimViewBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
             }
-            if (storyHint != null) {
-                storyHint.setBgColor(getThemedColor(Theme.key_undo_background));
-            }
             if (storyPremiumHint != null) {
                 storyPremiumHint.setBgColor(getThemedColor(Theme.key_undo_background));
             }
@@ -14245,9 +14179,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                     if (floatingButton3 != null) {
                         floatingButton3.updateColors();
-                    }
-                    if (floatingButtonStories != null) {
-                        floatingButtonStories.updateColors();
                     }
 
                     iBlur3SourceColor.setColor(getThemedColor(Theme.key_windowBackgroundWhite));

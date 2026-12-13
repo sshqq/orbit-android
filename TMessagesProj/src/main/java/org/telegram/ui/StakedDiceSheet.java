@@ -60,7 +60,6 @@ import org.telegram.ui.Stars.BalanceCloud;
 import org.telegram.ui.Stars.StarsController;
 import org.telegram.ui.Stars.StarsIntroActivity;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
-import org.telegram.ui.TON.TONIntroActivity;
 
 import java.util.ArrayList;
 
@@ -370,13 +369,7 @@ public class StakedDiceSheet extends BottomSheetWithRecyclerListView {
 
             final StarsController sc = StarsController.getInstance(currentAccount, true);
             if (sc.balance.toDouble() < ton) {
-                new TONIntroActivity.StarsNeededSheet(
-                    context,
-                    resourcesProvider,
-                    AmountUtils.Amount.fromNano((long) (ton * 1_000_000_000L), AmountUtils.Currency.TON),
-                    true,
-                    () -> {}
-                );
+                BulletinFactory.showError("BALANCE_TOO_LOW");
                 return;
             }
 

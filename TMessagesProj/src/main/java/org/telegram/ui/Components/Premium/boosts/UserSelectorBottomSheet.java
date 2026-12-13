@@ -85,7 +85,6 @@ import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Gifts.GiftSheet;
 import org.telegram.ui.LaunchActivity;
-import org.telegram.ui.Wallet.GramWallet;
 import org.telegram.ui.PrivacyControlActivity;
 import org.telegram.ui.ProfileActivity;
 import org.telegram.ui.Stars.StarsController;
@@ -439,9 +438,7 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
                 if (user == null && chat == null && type == TYPE_TRANSFER) {
                     final Item item = position - 1 >= 0 && position - 1 < items.size() ? items.get(position - 1) : null;
                     if (onUserSelectedListener != null && item != null) {
-                        if (item.id == 4) {
-                            onUserSelectedListener.run(OPTION_MY_WALLET);
-                        } else if (item.id == 5) {
+                        if (item.id == 5) {
                             onUserSelectedListener.run(OPTION_MY_GIFTS);
                         } else {
                             onUserSelectedListener.run(OPTION_FRAGMENT);
@@ -931,26 +928,7 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
                 }
                 items.add(Item.asCustomUser(5, myGiftsIcon, getString(R.string.Gift2MoveToMyGifts), ""));
             }
-            if (includeTonOption && type == TYPE_TRANSFER && MessagesController.getInstance(currentAccount).config.walletAvailable.get()) {
-                if (myWalletIcon == null) {
-                    final Drawable drawable = getContext().getResources().getDrawable(R.drawable.filled_wallet_move).mutate();
-                    drawable.setColorFilter(new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
-                    final CombinedDrawable icon = new CombinedDrawable(Theme.createCircleDrawable(dp(40), Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider)), drawable);
-                    icon.setIconSize(dp(24), dp(24));
-                    myWalletIcon = icon;
-                }
-                final String walletAddress = GramWallet.getInstance(currentAccount).getAddress();
-                final CharSequence walletSubtitle;
-                if (tonDays > 0) {
-                    walletSubtitle = formatPluralString("Gift2ExportTONUnlocksIn", tonDays);
-                } else if (walletAddress != null && walletAddress.length() >= 20) {
-                    walletSubtitle = formatAddressChips(walletAddress, Theme.getColor(Theme.key_dialogTextGray3, resourcesProvider));
-                } else {
-                    walletSubtitle = "";
-                }
-                items.add(Item.asCustomUser(4, myWalletIcon, getString(R.string.Gift2MoveToMyWallet), walletSubtitle));
-            }
-            if (includeTonOption && type == TYPE_TRANSFER && !MessagesController.getInstance(currentAccount).config.walletAvailable.get()) {
+            if (includeTonOption && type == TYPE_TRANSFER) {
                 if (tonIcon == null) {
                     final Drawable drawable = getContext().getResources().getDrawable(R.drawable.fragment).mutate();
                     drawable.setColorFilter(new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
@@ -1162,10 +1140,8 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
     }
 
     public static final long OPTION_FRAGMENT = -99L;
-    public static final long OPTION_MY_WALLET = -98L;
     public static final long OPTION_MY_GIFTS = -97L;
 
-    private Drawable myWalletIcon;
 
     @Override
     public void onThemeColorsChanged() {
@@ -1174,9 +1150,6 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
             final int color = Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider);
             if (myGiftsIcon instanceof CombinedDrawable) {
                 Theme.setDrawableColor(((CombinedDrawable) myGiftsIcon).getBackground(), color);
-            }
-            if (myWalletIcon instanceof CombinedDrawable) {
-                Theme.setDrawableColor(((CombinedDrawable) myWalletIcon).getBackground(), color);
             }
             if (recyclerListView != null) {
                 for (int i = 0; i < recyclerListView.getChildCount(); ++i) {

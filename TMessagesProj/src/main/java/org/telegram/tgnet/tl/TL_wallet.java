@@ -11,7 +11,6 @@ import org.telegram.tgnet.TLMethod;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.Vector;
-import org.telegram.ui.Wallet.WalletEngine2.SendPhase;
 
 import java.util.ArrayList;
 import java.util.Objects;
@@ -365,7 +364,6 @@ public class TL_wallet {
 
         public boolean comment_encrypted_preparing; //custom, comment still contains local plaintext
         public boolean pending; //custom
-        public SendPhase phase; //custom
         public boolean preview; //custom
         public boolean feeUnknown; //custom
         public String traceFeesNanograms; //custom
