@@ -3612,7 +3612,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     }
 
     protected boolean includeStories() {
-        return true;
+        return false;
     }
 
     protected boolean includeSavedDialogs() {
