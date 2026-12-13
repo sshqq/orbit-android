@@ -3,10 +3,10 @@ on:
   workflow_dispatch:
     inputs:
       abis:
-        description: "ABIs to build: arm64-v8a for a quick check, all for a release"
+        description: "java: only compile the code, arm64-v8a: APK for a check, all: APK for a release"
         type: choice
         default: arm64-v8a
-        options: [arm64-v8a, all]
+        options: [java, arm64-v8a, all]
 permissions:
   contents: read
 concurrency:
@@ -66,17 +66,25 @@ jobs:
             echo "ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS=$KEY_ALIAS"
           } >> "$GITHUB_ENV"
       - name: Limit ABIs
-        if: inputs.abis != 'all'
+        if: inputs.abis == 'arm64-v8a'
         run: |
           sed -i 's/abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"/abiFilters "${{ inputs.abis }}"/' TMessagesProj_AppStandalone/build.gradle
           sed -i '0,/^    defaultConfig {/s//    defaultConfig {\n        ndk { abiFilters "${{ inputs.abis }}" }/' TMessagesProj/build.gradle
           git diff --stat
+      - name: Compile only
+        if: inputs.abis == 'java'
+        run: |
+          chmod +x gradlew
+          ./gradlew :TMessagesProj:compileStandaloneJavaWithJavac :TMessagesProj_AppStandalone:processAfatStandaloneResources --continue --no-daemon --max-workers=3 \
+            -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
       - name: Build
+        if: inputs.abis != 'java'
         run: |
           chmod +x gradlew
           ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone --no-daemon --max-workers=3 --stacktrace \
             -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
       - name: Verify
+        if: inputs.abis != 'java'
         run: |
           APK=$(find TMessagesProj_AppStandalone/build/outputs/apk -name '*.apk' | head -1)
           mkdir -p dist && cp "$APK" "dist/Orbit-${{ inputs.abis }}-$SIGNING.apk"
@@ -84,6 +92,7 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs *.apk
           "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging *.apk | grep -E "^package|^application-label|native-code|sdkVersion"
       - uses: actions/upload-artifact@v6
+        if: inputs.abis != 'java'
         with:
           name: Orbit-android-${{ inputs.abis }}
           path: dist/
