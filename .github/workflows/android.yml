@@ -1,0 +1,90 @@
+name: Android
+on:
+  workflow_dispatch:
+    inputs:
+      abis:
+        description: "ABIs to build: arm64-v8a for a quick check, all for a release"
+        type: choice
+        default: arm64-v8a
+        options: [arm64-v8a, all]
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}-${{ inputs.abis }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v6
+      - name: Submodules
+        run: git submodule update --init --depth=1 --jobs 4 || git submodule update --init --jobs 4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+          df -h /
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - name: Android SDK
+        run: |
+          SM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SM" --licenses > /dev/null || true
+          "$SM" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      # Without the owner's release key the build is signed with a throwaway test key,
+      # kept in the Actions cache so that test builds install over each other.
+      - name: Test signing key cache
+        uses: actions/cache@v4
+        with:
+          path: ~/orbit-test.keystore
+          key: orbit-test-keystore-v1
+      - name: Signing key
+        env:
+          KEYSTORE: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+        run: |
+          OUT=TMessagesProj/config/release.keystore
+          if [ -n "$KEYSTORE" ]; then
+            printf '%s' "$KEYSTORE" | base64 -d > "$OUT"
+            echo "SIGNING=release" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No release key configured, signing with the test key"
+            STORE_PASSWORD=orbit-test; KEY_PASSWORD=orbit-test; KEY_ALIAS=orbit-test
+            [ -f ~/orbit-test.keystore ] || keytool -genkeypair -keystore ~/orbit-test.keystore -alias "$KEY_ALIAS" \
+              -storepass "$STORE_PASSWORD" -keypass "$KEY_PASSWORD" -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Orbit Test"
+            cp ~/orbit-test.keystore "$OUT"
+            echo "SIGNING=test" >> "$GITHUB_ENV"
+          fi
+          {
+            echo "ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD=$KEY_PASSWORD"
+            echo "ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS=$KEY_ALIAS"
+          } >> "$GITHUB_ENV"
+      - name: Limit ABIs
+        if: inputs.abis != 'all'
+        run: |
+          sed -i 's/abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"/abiFilters "${{ inputs.abis }}"/' TMessagesProj_AppStandalone/build.gradle
+          sed -i '0,/^    defaultConfig {/s//    defaultConfig {\n        ndk { abiFilters "${{ inputs.abis }}" }/' TMessagesProj/build.gradle
+          git diff --stat
+      - name: Build
+        run: |
+          chmod +x gradlew
+          ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone --no-daemon --max-workers=3 --stacktrace \
+            -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
+      - name: Verify
+        run: |
+          APK=$(find TMessagesProj_AppStandalone/build/outputs/apk -name '*.apk' | head -1)
+          mkdir -p dist && cp "$APK" "dist/Orbit-${{ inputs.abis }}-$SIGNING.apk"
+          cd dist && sha256sum *.apk | tee SHA256SUMS
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs *.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging *.apk | grep -E "^package|^application-label|native-code|sdkVersion"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Orbit-android-${{ inputs.abis }}
+          path: dist/
+          if-no-files-found: error
