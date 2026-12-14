@@ -1,172 +1,96 @@
 <p align="center">
-  <img src="media/readme/owpengram_splash.png" alt="OwpenGram" width="440">
+  <img src="TMessagesProj/src/main/ic_launcher-playstore.png" alt="Orbit" width="160">
 </p>
 
-# 🤖 OwpenGram for Android
+# Orbit для Android
 
-**One familiar app. Any server you trust.**
+Клієнт месенджера Orbit для Android 6.0 і новіших. Працює лише із сервером
+Orbit: адреса, DC і публічний ключ вбудовані у застосунок, змінити їх у
+налаштуваннях не можна.
 
-OwpenGram for Android is a multi-server messenger built on a fast, familiar
-experience. Use the official network, your own private server, or any community
-node — each account independent, all in one app. Private by design, comfortable
-to use, and free from lock-in.
+- Вхід за номером `+384 XXX XXX XXX`. Номер видає бот
+  [@orbit_login_bot](https://t.me/orbit_login_bot), кнопка є на екрані входу.
+- Відкриває посилання `orbit://…` і `https://getorbit.click/…`. Посилання
+  `t.me` відкриваються у браузері.
+- Має власний ідентифікатор `click.getorbit.android`, тому не заважає Telegram
+  на тому самому телефоні.
+- Не потребує Firebase: сповіщення приходять через власне з'єднання, яке
+  тримає фонова служба. Якщо вони зникають, дозвольте Orbit роботу у фоні в
+  налаштуваннях телефону.
 
-> 🤖 **Available now for Android** — grab the APK from the
-> [Releases](https://github.com/owpengram/owpengram-android-client/releases)
-> tab. The web client is live at [web.owpengram.org](https://web.owpengram.org);
-> iOS is planned.
+## Де що налаштовується
 
-> 🔗 Built on **MTProto API layer 233**, on top of Telegram for Android `v13.2.1`.
+| Що | Файл |
+|---|---|
+| Ідентифікатор застосунку, версія | `APP_PACKAGE`, `APP_VERSION_NAME`, `APP_VERSION_CODE` у [gradle.properties](gradle.properties) |
+| Назва | `AppName` у `TMessagesProj/src/main/res/values*/strings.xml` |
+| api_id та api_hash | `APP_ID`, `APP_HASH` у `TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java` |
+| Код країни +384 | `TMessagesProj/src/main/assets/countries.txt` |
+| Посилання, які відкриває застосунок | `TMessagesProj/src/main/AndroidManifest.xml` |
+| Іконка | `TMessagesProj/src/main/res/mipmap-*/ic_launcher*` |
+| Збірка на GitHub | [.github/workflows/android.yml](.github/workflows/android.yml) |
 
-<p align="center">
-  <img src="media/readme/android_hero.png" alt="OwpenGram for Android — chats and calls" width="820">
-</p>
+Як випустити нову версію і як працює перевірка оновлень, описано в
+[docs/updates.md](docs/updates.md).
 
----
+## Збірка на GitHub
 
-## 📥 Download
+Власний комп'ютер для цього не потрібен. Відкрийте Actions → **Android** →
+Run workflow і виберіть варіант:
 
-The APK lives in the
-[Releases](https://github.com/owpengram/owpengram-android-client/releases) tab —
-download, allow install from your browser, open it. One universal APK covers
-all four ABIs (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`), and it runs on
-**Android 6.0+**.
+| Варіант | Що робить |
+|---|---|
+| `java` | лише перевіряє, що код компілюється, APK не створює |
+| `arm64-v8a` | APK для перевірки на сучасному телефоні |
+| `all` | APK для випуску, підтримує `armeabi-v7a`, `arm64-v8a`, `x86` і `x86_64` |
 
-It is the *unrestricted* build, the direct-download flavour rather than the
-Play-Store one: no Google Play restrictions, no Firebase dependency, and push
-delivered by the client's own keep-alive connection instead of a cloud service.
-It shares its application id and signature with the Play build, so installing it
-over an existing OwpenGram is an in-place update — your chats stay where they
-are.
+Готовий APK і файл `SHA256SUMS` будуть в артефактах запуску. Назва
+закінчується на `-release.apk`, якщо задано ключ підпису, або на `-test.apk`,
+якщо використано тестовий. Як задати ключ, описано в
+[docs/updates.md](docs/updates.md#ключ-підпису).
 
-## 🔄 Updates
+## Збірка на своєму комп'ютері
 
-The app checks the project's GitHub releases on start (and from **Settings**
-→ check for updates). When a newer release is published it shows the usual
-update window with the release notes, and its button opens the APK for
-download — Android does not let an app replace itself silently, so the final
-install is yours. The check asks GitHub directly, so it works the same
-whichever server the active account lives on. Local builds with release number
-`0` never check.
+Потрібні Git, JDK 17 і Android SDK з такими пакетами: `platforms;android-36`,
+`build-tools;36.0.0`, `ndk;27.2.12479018`, `cmake;3.22.1`. Gradle може
+зайняти до 8 ГБ пам'яті, це задає `org.gradle.jvmargs` у `gradle.properties`.
 
-## 🚀 Try it without setting up anything
+1. Завантажте код разом із підмодулями:
 
-We run a **public OwpenGram server**, and it is already built into this client —
-no address to type, no key to paste, no Docker. Install the APK, and on the
-server-selection screen at login tap **OwpenGram** instead of Telegram, then
-sign in as usual.
+   ```bash
+   git clone https://github.com/sshqq/orbit-android.git
+   cd orbit-android
+   git submodule update --init --depth=1
+   ```
 
-That account sits alongside your Telegram one, so you can try the project
-without leaving anything behind. When you want your own server later, you add
-it in the same app and keep both.
+2. Вкажіть шлях до Android SDK у змінній `ANDROID_HOME` або рядком
+   `sdk.dir=…` у файлі `local.properties`.
 
-## ✨ Why you'll like it
+3. Створіть ключ підпису. Для власних проб підійде тестовий, з паролями, які
+   вже записані в `gradle.properties`:
 
-- 🌐 **Multi-server** — add accounts on different servers and switch between them freely.
-- 🏠 **Bring your own server** — connect to a server you host and fully control.
-- 🔎 **Adding one takes an address** — type `host:port`, the app fetches the server's key, DC and identity itself.
-- 🧠 **Familiar & comfortable** — the experience you already know, no learning curve.
-- 🔒 **Private** — talk on infrastructure you trust, away from the cloud.
-- 🛡️ **Censorship-resistant** — your own server stays reachable when others are blocked.
-- 🆓 **Open source** — read it, audit it, build it yourself.
+   ```bash
+   keytool -genkeypair -keystore TMessagesProj/config/release.keystore \
+     -alias androidkey -storepass android -keypass android \
+     -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Orbit Test"
+   ```
 
-## 🌐 How multi-server works
+4. Зберіть APK:
 
-Every account is tied to a server, and you choose that server when you sign in.
-OwpenGram comes with ready-to-use options:
+   ```bash
+   ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone
+   ```
 
-- **Telegram** — the official network (use your normal Telegram account)
-- **OwpenGram** — our public server, live and ready to use, already in the list
-- **Custom** — any server you or your community runs
+   У Windows команда починається з `gradlew.bat`.
 
-Add several accounts on different servers and they stay cleanly separated —
-different identities, different data, one app. Separation is real, not cosmetic:
-each account's cached peers, files and ids are scoped to the server they came
-from, so two servers that happen to hand out the same numeric id never bleed
-into each other. Official Telegram accounts still count against Telegram's own
-limit (3, or 5 with Premium); self-hosted ones aren't subject to that — the only
-ceiling is the app's own **50 accounts in total**, across every server combined.
+Результат: `TMessagesProj_AppStandalone/build/outputs/apk/afat/standalone/app.apk`.
 
-Remove a server and every account on it goes with it — no orphaned logins left
-behind pointing at a host that no longer exists.
+## Автор
 
-<p align="center">
-  <img src="media/readme/android_multiserver.png" alt="Choose a server, and accounts grouped by server" width="620">
-</p>
+[sshqq](https://github.com/sshqq)
 
-## 🔌 Connect your own server
+## Ліцензія
 
-On the **server selection screen** (shown when you log in or add a new account),
-tap **➕ Add server** and type the address — `chat.example.com:2398`, or
-`203.0.113.10:2398`. That is the only field you have to fill in.
-
-The app then asks the server who it is (`/owpengram/server-info` on that same
-port) and fills in the rest by itself: RSA public key, data-centre id, and the
-name, description and icon the server's operator set. Rename it or swap the icon
-if you like — those are yours to edit. Save, pick the server, log in as usual.
-
-Everything it fetched is still editable under **Advanced** — multi-DC mode, DC
-id, RSA key — for a server that doesn't answer that endpoint, or when you want
-to pin the key yourself.
-
-> Only `host:port` is ever taken from a link or typed in. The identity a server
-> claims is fetched from that address directly, so nobody can hand you a link
-> that misrepresents whose server you're about to trust.
-
-Operators can hand out a ready-made **`owpg://addserver?host=...&port=...`**
-link: opening it pops the Add server screen pre-filled with the address. By
-design it carries nothing else — no key, name or DC.
-
-Server name, description and icon refresh on their own whenever a server list is
-shown, so a rebrand on the operator's side appears without you re-adding
-anything. Only those cosmetics — host, port, key and DC id are never touched
-after you've saved them.
-
-Don't have a server yet? Spin one up in one command:
-👉 [owpengram-server](https://github.com/owpengram/owpengram-server)
-
-## 🛠️ Build (Windows)
-
-Run the interactive build script — double-click it or run from a terminal:
-
-```bat
-build-android.bat
-```
-
-It guides you through API credentials, the keystore, SDK setup and the Gradle
-build, and remembers your answers in `.owpengram-build.local.json` (gitignored).
-It builds the `:TMessagesProj_AppStandalone` flavour — the unrestricted,
-Firebase-free one that ships in Releases.
-
-The script also asks for the **release number** of the build — the N in the
-GitHub tag `ON` (for example `10` for `O10`), or `N.M` for a minor release
-tagged `ON.M` (`10.1` for `O10.1`, ordered between `O10` and `O11`). The in-app updater offers any
-published release with a higher number. Leave it blank (or `0`) for a local
-build that never checks for updates. For scripted builds set the
-`OWPENGRAM_BUILD` environment variable and the question is skipped.
-
-**Requirements:** JDK 17+, Android SDK (compile/target API 36, build-tools
-36.0.0, NDK 27.2.12479018), Git. Minimum supported device API is 23
-(Android 6.0).
-
-## 📦 Part of the OwpenGram project
-
-- 🚀 [Server](https://github.com/owpengram/owpengram-server)
-- 💻 [Desktop client](https://github.com/owpengram/owpengram-desktop-client)
-- 🌐 [Web client](https://github.com/owpengram/owpengram-web-client)
-- 🎁 [Gift packs](https://github.com/owpengram/owpengram-giftpacks)
-- 🏢 [GitHub organization](https://github.com/owpengram)
-
-## 💬 Community
-
-- 📢 Channel: [@owpengram](https://t.me/owpengram)
-- 💬 Chat: [Join the discussion](https://t.me/+sVB6Ymv70jEwNTAy)
-
-## 📄 License
-
-Based on [Telegram for Android](https://github.com/DrKLO/Telegram) — licensed
-under **GNU GPL v2 or later** ([LICENSE](LICENSE)).
-
----
-
-⭐ If OwpenGram is useful to you, a star on GitHub helps a lot.
+Orbit для Android створений на основі
+[Telegram для Android](https://github.com/DrKLO/Telegram) і поширюється за
+ліцензією **GNU GPL версії 2 або новішої** ([LICENSE](LICENSE)).
